@@ -237,7 +237,7 @@ enum SeedData {
             ("周末早午餐", .life, 11, 0),
             ("去花市", .life, 10, 0)
         ]
-        var dayLife = birthT
+        var dayLife = TimelineCal.cal.startOfDay(for: Date(timeIntervalSince1970: birthT)).timeIntervalSince1970
         while dayLife < nowT - 86400 {
             if rng.chance(0.105) {
                 let p = rng.pick(daily)
@@ -249,7 +249,7 @@ enum SeedData {
 
         // 9. Photo moments
         let photoTitles = ["周末的猫", "晚霞", "朋友合影", "窗台的光", "街角", "咖啡馆一角", "雨后", "夜灯", "书桌", "一束花", "球场", "早餐", "落叶", "宿舍日常", "黄昏", "烟花", "初雪", "路上的云"]
-        var dayPhoto = birthT
+        var dayPhoto = TimelineCal.cal.startOfDay(for: Date(timeIntervalSince1970: birthT)).timeIntervalSince1970
         while dayPhoto < nowT - 86400 {
             if rng.chance(0.055) {
                 let title = "照片 · \(rng.pick(photoTitles))"
