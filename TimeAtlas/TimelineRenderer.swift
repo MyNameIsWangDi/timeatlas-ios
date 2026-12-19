@@ -210,20 +210,20 @@ enum TimelineRenderer {
             ctx.fill(accent, with: .color(ch.color.opacity(0.9)))
 
             if yBot - yTop > 40 {
-                drawText(&ctx, ch.title, at: CGPoint(x: 46, y: yTop + 17), anchor: .leading,
+                drawText(&ctx, ch.title, at: CGPoint(x: plot.axisX + 14, y: yTop + 17), anchor: .leading,
                          size: 13, weight: .semibold, color: Color.white.opacity(0.92))
                 let range = "\(yearText(ch.start)) – \(yearText(ch.end))"
-                drawText(&ctx, range, at: CGPoint(x: 46, y: yTop + 33), anchor: .leading,
+                drawText(&ctx, range, at: CGPoint(x: plot.axisX + 14, y: yTop + 33), anchor: .leading,
                          size: 10, weight: .medium, color: Color.white.opacity(0.5))
-                space.reserve(CGRect(x: 46, y: yTop + 6, width: 150, height: 34))
+                space.reserve(CGRect(x: plot.axisX + 12, y: yTop + 4, width: 176, height: 36))
             }
         }
 
         // Skyline (monthly activity)
         let pts = data.monthlySeries.filter { $0.t >= lo - 40 * 86400 && $0.t <= hi + 40 * 86400 }
         if pts.count >= 2 {
-            let baseX: CGFloat = plot.axisX + 10
-            let maxW: CGFloat = 118
+            let maxW: CGFloat = 104
+            let baseX: CGFloat = plot.width - 48 - maxW - 6
             let maxCount = Double(max(1, data.maxMonthCount))
             var area = Path()
             var line = Path()
@@ -553,7 +553,7 @@ enum TimelineRenderer {
         }
 
         let th = min(CGFloat(40), r.height - 10)
-        let tr = CGRect(x: r.minX + 9, y: r.midY - th / 2, width: th, height: th)
+        let tr = CGRect(x: r.minX + 9, y: r.minY + 10, width: th, height: th)
         let g = Gradient(colors: [e.category.color, e.category.color.opacity(0.4)])
         ctx.fill(Path(roundedRect: tr, cornerRadius: 9), with: .linearGradient(g, startPoint: CGPoint(x: tr.minX, y: tr.minY), endPoint: CGPoint(x: tr.maxX, y: tr.maxY)))
         drawText(&ctx, e.category.emoji, at: CGPoint(x: tr.midX, y: tr.midY), anchor: .center, size: th * 0.46, weight: .regular, color: Color.white)
