@@ -1,0 +1,43 @@
+name: Publish preview artifact
+on:
+  workflow_run:
+    workflows: ["Build & Simulator Preview"]
+    types: [completed]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: simulator-preview
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: art
+      - name: Commit preview
+        run: |
+          set -uo pipefail
+          ls -la art
+          ls -la art/preview 2>/dev/null || true
+          if [ ! -d art/preview ]; then echo "no preview dir"; exit 0; fi
+          if [ -z "$(ls -A art/preview 2>/dev/null)" ]; then echo "empty preview"; exit 0; fi
+          mkdir -p preview
+          cp -f art/preview/* preview/ 2>/dev/null || true
+          rm -f preview/raw-demo.mp4
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f preview
+          if git diff --cached --quiet; then
+            echo "no preview changes"
+          else
+            git commit -m "chore: update simulator preview [skip ci]"
+            for i in 1 2 3; do
+              git pull --rebase --autostash origin main && git push && break
+              sleep 3
+            done
+          fi
