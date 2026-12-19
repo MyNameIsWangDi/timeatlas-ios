@@ -1,0 +1,36 @@
+name: Publish build log
+
+on:
+  workflow_run:
+    workflows: ["Build & Simulator Preview"]
+    types: [completed]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish-log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: simulator-preview
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: art
+
+      - name: Commit build log
+        run: |
+          set -uo pipefail
+          mkdir -p preview
+          if [ -f art/build.log ]; then cp art/build.log preview/build.log; fi
+          if [ ! -f preview/build.log ]; then echo "no build log"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f preview/build.log
+          if git diff --cached --quiet; then echo "no change"; else git commit -m "chore: debug build log (${{ github.event.workflow_run.conclusion }}) [skip ci]" && git push; fi
