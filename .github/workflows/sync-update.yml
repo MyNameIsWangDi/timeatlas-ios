@@ -16,17 +16,20 @@ jobs:
         run: |
           set -euo pipefail
           GOT=0
-          for URL in 'https://paste.rs/wekxQ' 'https://aka.doubaocdn.com/s/e8r7aVjKPa'; do
+          for URL in 'https://aka.doubaocdn.com/s/d1zE2OzmBh' 'https://paste.rs/o5XZw'; do
             echo "trying $URL"
             if curl -fSL --max-time 90 --retry 2 "$URL" -o /tmp/bundle.zip; then
-              if echo "fd27258ccd41e9291f2740f7ab47084e22d0744d03768f8e5a68c73db8a92407  /tmp/bundle.zip" | sha256sum -c -; then GOT=1; break; fi
+              if echo "fb144cd2c243ad53f9541be7473760f0dca6335afba5c3b2b2c45b0ace452db2  /tmp/bundle.zip" | sha256sum -c -; then GOT=1; break; fi
             fi
           done
           if [ "$GOT" != "1" ]; then echo 'all mirrors failed'; exit 1; fi
           unzip -oq /tmp/bundle.zip -d .
-          rm -f .github/workflows/sync-update.yml
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A
+          git add README.md Support TimeAtlas
+          git diff --cached --stat
           git commit -m 'feat: TimeAtlas v0.2 redesign [skip ci]'
-          git push
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main && git push && break
+            sleep 3
+          done
