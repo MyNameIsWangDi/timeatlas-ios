@@ -4,10 +4,16 @@ import CoreGraphics
 struct Viewport {
     var centerT: Double
     var span: Double
+
+    static let minSpan: Double = 3600          // 1 小时
+    static let maxSpan: Double = 70 * 365.25 * 86400
 }
 
 enum LOD: Int, CaseIterable {
     case hour = 0, day, week, month, year, life
+
+    /// 从大到小的展示顺序
+    static let ordered: [LOD] = [.life, .year, .month, .week, .day, .hour]
 
     var name: String {
         switch self {
@@ -20,15 +26,32 @@ enum LOD: Int, CaseIterable {
         }
     }
 
+    /// 各层之间的分界（秒）。时间画布在分界附近会做交叉淡入淡出。
+    static let bLifeYear: Double = 5.2 * 365.25 * 86400
+    static let bYearMonth: Double = 62 * 86400
+    static let bMonthWeek: Double = 17 * 86400
+    static let bWeekDay: Double = 3.6 * 86400
+    static let bDayHour: Double = 8 * 3600
+
     static func forSpan(_ span: Double) -> LOD {
-        let h = 3600.0
-        let d = 86400.0
-        if span <= 8 * h { return .hour }
-        if span <= 2.5 * d { return .day }
-        if span <= 12 * d { return .week }
-        if span <= 70 * d { return .month }
-        if span <= 3.3 * 365.25 * d { return .year }
-        return .life
+        if span > bLifeYear { return .life }
+        if span > bYearMonth { return .year }
+        if span > bMonthWeek { return .month }
+        if span > bWeekDay { return .week }
+        if span > bDayHour { return .day }
+        return .hour
+    }
+
+    /// 给定缩放级别对应的典型跨度
+    var typicalSpan: Double {
+        switch self {
+        case .life: return 30 * 365.25 * 86400
+        case .year: return 366 * 86400
+        case .month: return 30 * 86400
+        case .week: return 7 * 86400
+        case .day: return 24 * 3600
+        case .hour: return 5 * 3600
+        }
     }
 }
 
@@ -70,12 +93,15 @@ struct PlotArea {
     let bottom: CGFloat
     let width: CGFloat
     let axisX: CGFloat
+    /// 内容区右边界（右侧留给缩略时间轴）
+    let trailX: CGFloat
 
     init(width: CGFloat, height: CGFloat) {
         self.width = width
-        self.top = 132
-        self.bottom = max(220, height - 104)
-        self.axisX = 74
+        self.top = 96
+        self.bottom = max(260, height - 112)
+        self.axisX = 72
+        self.trailX = width - 48
     }
 
     var height: CGFloat { max(1, bottom - top) }
@@ -87,5 +113,89 @@ struct PlotArea {
 
     func t(atY y: CGFloat, vp: Viewport) -> Double {
         vp.centerT + Double((midY - y) / height) * vp.span
+    }
+}
+
+/// 带缓动的时间视口控制器：所有缩放/跳转都在 log(span) 与 centerT 上做指数趋近，
+/// 让画布像地图一样平滑滑动、连续缩放（Canvas 本身不受 withAnimation 驱动）。
+final class VPCtl: ObservableObject {
+    @Published var vp: Viewport
+
+    private var targetCenter: Double
+    private var targetLogSpan: Double
+    private var timer: Timer?
+    private var lastTick: TimeInterval = 0
+    private let tau: Double = 0.10
+
+    init(_ vp: Viewport) {
+        self.vp = vp
+        self.targetCenter = vp.centerT
+        self.targetLogSpan = log(vp.span)
+    }
+
+    deinit {
+        timer?.invalidate()
+    }
+
+    /// 手势进行中：立即生效，停掉缓动
+    func setDirect(center: Double, span: Double) {
+        timer?.invalidate()
+        timer = nil
+        let s = min(max(span, Viewport.minSpan), Viewport.maxSpan)
+        vp = Viewport(centerT: center, span: s)
+        targetCenter = center
+        targetLogSpan = log(s)
+    }
+
+    /// 手势开始时冻结当前动画
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        targetCenter = vp.centerT
+        targetLogSpan = log(vp.span)
+    }
+
+    func animate(to target: Viewport) {
+        animate(center: target.centerT, span: target.span)
+    }
+
+    func animate(center: Double? = nil, span: Double? = nil) {
+        if let c = center { targetCenter = c }
+        if let s = span {
+            let clamped = min(max(s, Viewport.minSpan), Viewport.maxSpan)
+            targetLogSpan = log(clamped)
+        }
+        ensureTimer()
+    }
+
+    private func ensureTimer() {
+        guard timer == nil else { return }
+        lastTick = ProcessInfo.processInfo.systemUptime
+        let t = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            self?.tick()
+        }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    private func tick() {
+        let now = ProcessInfo.processInfo.systemUptime
+        let dt = min(0.05, max(0.001, now - lastTick))
+        lastTick = now
+        let k = 1.0 - exp(-dt / tau)
+        let curLog = log(vp.span)
+        let nc = vp.centerT + (targetCenter - vp.centerT) * k
+        let nl = curLog + (targetLogSpan - curLog) * k
+
+        let targetSpan = exp(targetLogSpan)
+        let doneC = abs(targetCenter - nc) < 0.0004 * targetSpan
+        let doneS = abs(targetLogSpan - nl) < 0.0012
+        if doneC && doneS {
+            vp = Viewport(centerT: targetCenter, span: targetSpan)
+            timer?.invalidate()
+            timer = nil
+        } else {
+            vp = Viewport(centerT: nc, span: exp(nl))
+        }
     }
 }

@@ -8,7 +8,7 @@ enum TimelineCal {
     }()
 }
 
-enum EventCategory: String, CaseIterable {
+enum EventCategory: String, Codable, CaseIterable {
     case life, work, study, sport, health, travel, social, fun, create, mood
 
     var name: String {
@@ -57,41 +57,65 @@ enum EventCategory: String, CaseIterable {
     }
 }
 
-struct TimelineEvent: Identifiable {
-    let id: Int
-    let title: String
-    let start: Double
-    let end: Double?
-    let category: EventCategory
-    let importance: Int
-    let place: String?
-    let note: String?
-    let photoCount: Int
+/// 一条时间线事件。`start` / `end` 是 Unix 时间戳（秒）。
+struct TimelineEvent: Identifiable, Codable, Hashable {
+    var id: UUID = UUID()
+    var title: String
+    var category: EventCategory
+    var start: Double
+    var end: Double? = nil
+    /// 0 日常 · 1 小记 · 2 重要 · 3 里程碑
+    var importance: Int = 0
+    var place: String = ""
+    var note: String = ""
+    var photoCount: Int = 0
+    var isSample: Bool = false
 
-    var isSpan: Bool { end != nil }
+    var isSpan: Bool {
+        if let e = end { return e > start }
+        return false
+    }
+
+    var trimmedTitle: String {
+        title.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }
 
-struct LifeChapter: Identifiable {
-    let id: Int
-    let title: String
-    let start: Double
-    let end: Double
-    let colorHex: UInt32
-
-    var color: Color { Color(hex: colorHex) }
+struct UserProfile: Codable, Equatable {
+    var name: String = ""
+    var birth: Double = SeedData.birthT
+    var onboarded: Bool = false
 }
 
 enum DateText {
     static let weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+    static let shortWeekdays = ["日", "一", "二", "三", "四", "五", "六"]
+
+    static func weekdayIndex(_ t: Double) -> Int {
+        let wd = TimelineCal.cal.component(.weekday, from: Date(timeIntervalSince1970: t))
+        return (wd - 1 + 7) % 7
+    }
 
     static func weekday(_ t: Double) -> String {
-        let wd = TimelineCal.cal.component(.weekday, from: Date(timeIntervalSince1970: t))
-        let idx = (wd - 1 + 7) % 7
-        return weekdays[idx]
+        weekdays[weekdayIndex(t)]
+    }
+
+    static func weekdayShort(_ t: Double) -> String {
+        shortWeekdays[weekdayIndex(t)]
     }
 
     static func hm(_ t: Double) -> String {
         let c = TimelineCal.cal.dateComponents([.hour, .minute], from: Date(timeIntervalSince1970: t))
         return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
+    static func date(_ t: Double) -> String {
+        let c = TimelineCal.cal.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: t))
+        return "\(c.year ?? 0) 年 \(c.month ?? 1) 月 \(c.day ?? 1) 日"
+    }
+
+    static func age(at t: Double, birth: Double) -> Int {
+        let c = TimelineCal.cal.dateComponents([.year], from: Date(timeIntervalSince1970: birth), to: Date(timeIntervalSince1970: t))
+        return max(0, c.year ?? 0)
     }
 }

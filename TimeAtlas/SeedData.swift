@@ -24,14 +24,13 @@ struct SeededRNG {
 
 final class EventCollector {
     var events: [TimelineEvent] = []
-    private var nextID = 1
 
     func add(_ title: String, _ start: Double, _ end: Double?, _ cat: EventCategory, _ imp: Int,
              place: String? = nil, note: String? = nil, photos: Int = 0) {
-        let e = TimelineEvent(id: nextID, title: title, start: start, end: end, category: cat,
-                              importance: imp, place: place, note: note, photoCount: photos)
+        let e = TimelineEvent(id: UUID(), title: title, category: cat, start: start, end: end,
+                              importance: imp, place: place ?? "", note: note ?? "",
+                              photoCount: photos, isSample: true)
         events.append(e)
-        nextID += 1
     }
 }
 
@@ -54,7 +53,7 @@ enum SeedData {
     static let birthT: Double = ts(1999, 6, 1, 8)
     static let nowT: Double = ts(2026, 12, 19, 21)
 
-    static func generate() -> (events: [TimelineEvent], chapters: [LifeChapter]) {
+    static func generate() -> [TimelineEvent] {
         var rng = SeededRNG(seed: 20261219)
         let col = EventCollector()
 
@@ -265,17 +264,7 @@ enum SeedData {
             col.add("生日", ts(y, 6, 1, 19), nil, .life, 2)
         }
 
-        let chapters: [LifeChapter] = [
-            LifeChapter(id: 0, title: "童年 · 小镇", start: ts(1999, 6, 1), end: ts(2005, 9, 1), colorHex: 0xFFB84D),
-            LifeChapter(id: 1, title: "小学", start: ts(2005, 9, 1), end: ts(2011, 7, 1), colorHex: 0x6FD3FF),
-            LifeChapter(id: 2, title: "初中", start: ts(2011, 9, 1), end: ts(2014, 7, 1), colorHex: 0x9B8CFF),
-            LifeChapter(id: 3, title: "高中", start: ts(2014, 9, 1), end: ts(2017, 6, 15), colorHex: 0xFF8FB1),
-            LifeChapter(id: 4, title: "大学 · 武汉", start: ts(2017, 9, 1), end: ts(2021, 7, 1), colorHex: 0x5CE1E6),
-            LifeChapter(id: 5, title: "第一份工作 · 杭州", start: ts(2021, 7, 5), end: ts(2024, 6, 10), colorHex: 0x7C9CFF),
-            LifeChapter(id: 6, title: "新起点 · 上海", start: ts(2024, 6, 14), end: ts(2026, 12, 20), colorHex: 0xC08BFF)
-        ]
-
         col.events.sort { $0.start < $1.start }
-        return (col.events, chapters)
+        return col.events
     }
 }
