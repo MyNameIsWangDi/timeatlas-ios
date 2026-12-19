@@ -1,0 +1,195 @@
+name: Build & Simulator Preview
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - 'preview/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  simulator-preview:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Pick an iPhone simulator
+        id: pick
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          best = None
+          for runtime, devices in data.items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if not d.get("isAvailable"):
+                      continue
+                  name = d["name"]
+                  if not name.startswith("iPhone"):
+                      continue
+                  score = 10
+                  if "SE" in name:
+                      score = 1
+                  elif "Pro" in name and "Max" not in name:
+                      score = 50
+                  elif "Plus" in name:
+                      score = 30
+                  elif "Max" in name:
+                      score = 25
+                  for ver in ("16", "17", "18", "26"):
+                      if ver in name:
+                          score += 5
+                  if best is None or score > best[0]:
+                      best = (score, name, d["udid"], runtime)
+          if best is None:
+              sys.exit("No iPhone simulator available")
+          print(best[2])
+          print("Selected:", best[1], "|", best[3], "|", best[2], file=sys.stderr)
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "Simulator UDID: $UDID"
+
+      - name: Boot simulator
+        run: |
+          set -euo pipefail
+          UDID="${{ steps.pick.outputs.udid }}"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Build for simulator
+        run: |
+          set -euo pipefail
+          UDID="${{ steps.pick.outputs.udid }}"
+          xcodebuild \
+            -project TimeAtlas.xcodeproj \
+            -scheme TimeAtlas \
+            -configuration Debug \
+            -destination "id=$UDID" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build.log | tail -n 120
+
+      - name: Install app
+        run: |
+          set -euo pipefail
+          UDID="${{ steps.pick.outputs.udid }}"
+          APP=$(find build/Build/Products -type d -name "TimeAtlas.app" | head -n 1)
+          echo "APP=$APP"
+          test -d "$APP"
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl status_bar "$UDID" override \
+            --time "9:41" \
+            --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 \
+            --batteryState charged --batteryLevel 100
+
+      - name: Capture screenshots
+        run: |
+          set -uo pipefail
+          UDID="${{ steps.pick.outputs.udid }}"
+          BUNDLE=com.wangdi.timeatlas
+          mkdir -p preview
+
+          capture() {
+            local name="$1"
+            shift
+            xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+            sleep 1
+            xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
+            sleep 3
+            xcrun simctl io "$UDID" screenshot "preview/${name}.png"
+            echo "captured ${name}"
+          }
+
+          capture 01-life -preset life
+          capture 02-year -preset year
+          capture 03-month -preset month
+          capture 04-week -preset week
+          capture 05-day -preset day
+          capture 06-hour -preset hour
+
+          xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+
+      - name: Record demo video
+        run: |
+          set -uo pipefail
+          UDID="${{ steps.pick.outputs.udid }}"
+          BUNDLE=com.wangdi.timeatlas
+          xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+          sleep 1
+          xcrun simctl launch "$UDID" "$BUNDLE" -tour >/dev/null
+          sleep 1
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force preview/raw-demo.mp4 &
+          REC_PID=$!
+          sleep 27
+          kill -INT $REC_PID || true
+          wait $REC_PID || true
+          ls -lh preview
+          if [ -f preview/raw-demo.mp4 ]; then
+            if command -v ffmpeg >/dev/null 2>&1; then
+              ffmpeg -y -loglevel error -i preview/raw-demo.mp4 \
+                -vf "fps=30,scale=540:-2:flags=lanczos" \
+                -c:v libx264 -pix_fmt yuv420p -movflags +faststart preview/demo.mp4 || true
+              rm -f preview/raw-demo.mp4
+            else
+              mv preview/raw-demo.mp4 preview/demo.mp4
+            fi
+          fi
+          ls -lh preview
+
+      - name: Publish preview to repo
+        if: always()
+        run: |
+          set -uo pipefail
+          if [ ! -d preview ] || [ -z "$(ls -A preview 2>/dev/null)" ]; then
+            echo "no preview to publish"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f preview
+          if git diff --cached --quiet; then
+            echo "no preview changes"
+          else
+            git commit -m "chore: update simulator preview [skip ci]"
+            git push
+          fi
+
+      - name: Upload preview artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-preview
+          path: |
+            preview/
+            build.log
+          if-no-files-found: warn
+          retention-days: 7
