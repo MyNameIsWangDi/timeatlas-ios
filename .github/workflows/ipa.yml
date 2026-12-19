@@ -30,7 +30,7 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
 
-      - name: Build for device (unsigned)
+      - name: Build for device (clean Release, no debug dylib)
         run: |
           set -euo pipefail
           xcodebuild \
@@ -43,7 +43,12 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            ENABLE_DEBUG_DYLIB=NO \
+            ENABLE_PREVIEWS=NO \
+            SWIFT_OPTIMIZATION_LEVEL=-O \
             build 2>&1 | tee ipa-build.log | tail -n 40
+          echo "--- products ---"
+          find build/Build/Products -maxdepth 3 -name 'TimeAtlas*' -exec ls -la {} \;
 
       - name: Package IPA
         run: |
@@ -51,12 +56,22 @@ jobs:
           APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -type d -name "TimeAtlas.app" | head -n 1)
           echo "APP=$APP"
           test -d "$APP"
+          ls -la "$APP"
+          if ls "$APP"/*.debug.dylib >/dev/null 2>&1; then
+            echo "ERROR: debug dylib still produced — ENABLE_DEBUG_DYLIB flag was not applied"
+            exit 1
+          fi
+          rm -f "$APP"/__preview.dylib
+          # ad-hoc signature so the bundle is structurally valid for re-signing tools
+          codesign --force --sign - --timestamp=none "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          file "$APP/TimeAtlas"
           rm -rf Payload ipa
           mkdir -p Payload ipa
           cp -R "$APP" Payload/TimeAtlas.app
           zip -qry ipa/TimeAtlas-unsigned.ipa Payload
           ls -lh ipa
-          unzip -l ipa/TimeAtlas-unsigned.ipa | head -n 12
+          unzip -l ipa/TimeAtlas-unsigned.ipa | head -n 24
 
       - name: Publish IPA to repo
         if: always()
