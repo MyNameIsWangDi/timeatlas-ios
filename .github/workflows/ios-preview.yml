@@ -1,35 +1,43 @@
----
 name: Build & Simulator Preview
+
 on:
   push:
-    branches: [main]
+    branches: [ main ]
     paths-ignore:
       - 'preview/**'
   workflow_dispatch:
+
 concurrency:
   group: ios-preview-${{ github.ref }}
   cancel-in-progress: true
+
 permissions:
   contents: write
+
 jobs:
   simulator-preview:
     runs-on: macos-15
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Show toolchain
         run: |
           sw_vers
           xcodebuild -version
           xcrun simctl list runtimes
+
       - name: Install XcodeGen
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
           fi
           xcodegen --version
+
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
+
       - name: Pick an iPhone simulator
         id: pick
         run: |
@@ -68,12 +76,14 @@ jobs:
           ')
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           echo "Simulator UDID: $UDID"
+
       - name: Boot simulator
         run: |
           set -euo pipefail
           UDID="${{ steps.pick.outputs.udid }}"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
+
       - name: Build for simulator
         run: |
           set -euo pipefail
@@ -86,6 +96,7 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | tee build.log | tail -n 120
+
       - name: Install app
         run: |
           set -euo pipefail
@@ -99,12 +110,14 @@ jobs:
             --dataNetwork wifi --wifiMode active --wifiBars 3 \
             --cellularMode active --cellularBars 4 \
             --batteryState charged --batteryLevel 100
+
       - name: Capture screenshots
         run: |
           set -uo pipefail
           UDID="${{ steps.pick.outputs.udid }}"
           BUNDLE=com.wangdi.timeatlas
           mkdir -p preview
+
           capture() {
             local name="$1"
             shift
@@ -115,13 +128,21 @@ jobs:
             xcrun simctl io "$UDID" screenshot "preview/${name}.png"
             echo "captured ${name}"
           }
+
+          capture 00-welcome
           capture 01-life -preset life
           capture 02-year -preset year
           capture 03-month -preset month
           capture 04-week -preset week
           capture 05-day -preset day
           capture 06-hour -preset hour
+          capture 07-detail -preset month -demo detail
+          capture 08-editor -preset day -demo editor
+          capture 09-search -preset life -demo search
+          capture 10-settings -preset life -demo settings
+
           xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+
       - name: Record demo video
         run: |
           set -uo pipefail
@@ -148,12 +169,11 @@ jobs:
             fi
           fi
           ls -lh preview
+
       - name: Publish preview to repo
         if: always()
         run: |
           set -uo pipefail
-          mkdir -p preview
-          if [ -f build.log ]; then cp build.log preview/build.log; fi
           if [ ! -d preview ] || [ -z "$(ls -A preview 2>/dev/null)" ]; then
             echo "no preview to publish"
             exit 0
@@ -165,8 +185,9 @@ jobs:
             echo "no preview changes"
           else
             git commit -m "chore: update simulator preview [skip ci]"
-            git push || true
+            git push
           fi
+
       - name: Upload preview artifacts
         if: always()
         uses: actions/upload-artifact@v4
