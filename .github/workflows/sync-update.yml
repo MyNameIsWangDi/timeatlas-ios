@@ -1,4 +1,4 @@
-# patch runner v2
+# dispatcher v3
 name: sync-update
 on:
   push:
@@ -7,33 +7,23 @@ on:
       - '.github/workflows/sync-update.yml'
 permissions:
   contents: write
+  actions: write
 jobs:
   sync:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - name: Patch v0.2 compile error
+      - name: Dispatch preview and ipa on main
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          p = 'TimeAtlas/TimelineRenderer.swift'
-          s = open(p, encoding='utf-8').read()
-          assert 'stat?.topCategory ?? neutral' in s
-          s = s.replace('stat?.topCategory ?? neutral', 'stat?.topCategory.color ?? neutral')
-          open(p, 'w', encoding='utf-8').write(s)
-          p = 'TimeAtlas/TimelineScreen.swift'
-          s = open(p, encoding='utf-8').read()
-          s = s.replace('            let y2 = cal.component(.year, from: d2)\n', '')
-          open(p, 'w', encoding='utf-8').write(s)
-          print('patched')
-          PY
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add TimeAtlas
-          git diff --cached --stat
-          git commit -m 'fix: v0.2 compile error (category color) [skip ci]'
-          for i in 1 2 3; do
-            git pull --rebase --autostash origin main && git push && break
-            sleep 3
+          for wf in ios-preview.yml ipa.yml; do
+            code=$(curl -sS -o /tmp/resp.txt -w '%{http_code}' -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "https://api.github.com/repos/MyNameIsWangDi/timeatlas-ios/actions/workflows/$wf/dispatches" \
+              -d '{"ref":"main"}')
+            echo "$wf -> $code $(cat /tmp/resp.txt | head -c 200)"
           done
+        env:
+          GH_TOKEN: ${{ github.token }}
