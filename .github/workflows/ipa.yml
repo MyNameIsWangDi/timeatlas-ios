@@ -1,0 +1,77 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'preview/**'
+      - 'ipa/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Build for device (unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project TimeAtlas.xcodeproj \
+            -scheme TimeAtlas \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee ipa-build.log | tail -n 40
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -type d -name "TimeAtlas.app" | head -n 1)
+          echo "APP=$APP"
+          test -d "$APP"
+          rm -rf Payload ipa
+          mkdir -p Payload ipa
+          cp -R "$APP" Payload/TimeAtlas.app
+          zip -qry ipa/TimeAtlas-unsigned.ipa Payload
+          ls -lh ipa
+          unzip -l ipa/TimeAtlas-unsigned.ipa | head -n 12
+
+      - name: Publish IPA to repo
+        if: always()
+        run: |
+          set -uo pipefail
+          if [ ! -f ipa/TimeAtlas-unsigned.ipa ] && [ -f ipa-build.log ]; then
+            mkdir -p ipa; cp ipa-build.log ipa/ipa-build.log
+          fi
+          if [ -z "$(ls -A ipa 2>/dev/null)" ]; then echo "nothing to publish"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f ipa
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "chore: update unsigned ipa [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main && git push && break
+            sleep 3
+          done
