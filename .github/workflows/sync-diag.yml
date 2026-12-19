@@ -1,0 +1,34 @@
+name: sync-diag
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-diag.yml'
+permissions:
+  contents: write
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: diag
+        run: |
+          set +e
+          mkdir -p .sync
+          {
+            echo "date: $(date -u)"
+            for URL in 'https://paste.rs/wekxQ' 'https://aka.doubaocdn.com/s/e8r7aVjKPa'; do
+              echo "== $URL"
+              curl -fSL --max-time 40 -o /tmp/dl.bin -w 'http=%{http_code} size=%{size_download}\n' "$URL" 2>&1
+              echo "exit=$?"
+              ls -la /tmp/dl.bin 2>&1
+              sha256sum /tmp/dl.bin 2>&1
+            done
+          } > .sync/diag.txt 2>&1
+          cat .sync/diag.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .sync/diag.txt
+          git commit -m 'chore: sync diag [skip ci]' || true
+          git push || true
