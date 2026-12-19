@@ -1,0 +1,18 @@
+date: Sat Dec 19 15:17:48 UTC 2026
+== https://paste.rs/wekxQ
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0100  39452 100  39452   0      0  84178      0                              0100  39452 100  39452   0      0  84171      0                              0100  39452 100  39452   0      0  84164      0                              0
+http=200 size=39452
+exit=0
+-rw-r--r-- 1 runner runner 39452 Dec 19 15:17 /tmp/dl.bin
+fd27258ccd41e9291f2740f7ab47084e22d0744d03768f8e5a68c73db8a92407  /tmp/dl.bin
+== https://aka.doubaocdn.com/s/e8r7aVjKPa
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0           00:01              0100      2 100      2   0      0      1      0   00:02   00:01   00:01      1100      2 100      2   0      0      1      0   00:02   00:01   00:01      1
+  0      0   0      0   0      0      0      0           00:01              0100  39452 100  39452   0      0  22378      0   00:01   00:01              0100  39452 100  39452   0      0  22378      0   00:01   00:01              0100  39452 100  39452   0      0  22377      0   00:01   00:01              0
+http=200 size=39452
+exit=0
+-rw-r--r-- 1 runner runner 39452 Dec 19 15:17 /tmp/dl.bin
+fd27258ccd41e9291f2740f7ab47084e22d0744d03768f8e5a68c73db8a92407  /tmp/dl.bin
