@@ -269,7 +269,7 @@ enum TimelineRenderer {
                 if hBand < 3 { continue }
                 let stat = data.yearStats[year]
                 let count = stat?.count ?? 0
-                let cat = stat?.topCategory ?? neutral
+                let cat = stat?.topCategory.color ?? neutral
                 let rect = CGRect(x: 20, y: yTop + 1, width: plot.trailX - 20, height: max(1, hBand - 2))
                 let rp = Path(roundedRect: rect, cornerRadius: 10)
                 ctx.fill(rp, with: .color(cat.opacity(count > 0 ? 0.10 : 0.035)))

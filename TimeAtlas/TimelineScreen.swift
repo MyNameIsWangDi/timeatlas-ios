@@ -216,7 +216,6 @@ struct TimelineScreen: View {
             return "\(m) 月 \(day) 日 · \(DateText.weekday(cam.vp.centerT))"
         case .hour:
             let d2 = Date(timeIntervalSince1970: cam.vp.centerT)
-            let y2 = cal.component(.year, from: d2)
             let m2 = cal.component(.month, from: d2)
             let day2 = cal.component(.day, from: d2)
             return "\(m2) 月 \(day2) 日 · \(DateText.hm(cam.vp.centerT))"
