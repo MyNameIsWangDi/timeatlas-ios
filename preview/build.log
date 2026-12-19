@@ -32,8 +32,12 @@ ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/X
 
 ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
 
-Build description signature: bbb9a681e578aaa9a62526aaa8852cd9
-Build description path: /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/XCBuildData/bbb9a681e578aaa9a62526aaa8852cd9.xcbuilddata
+Build description signature: ccaca7b3822da2cd84bca8f9a069ab25
+Build description path: /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/XCBuildData/ccaca7b3822da2cd84bca8f9a069ab25.xcbuilddata
+ClangStatCache /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk /Users/runner/work/timeatlas-ios/timeatlas-ios/build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache
+    cd /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas.xcodeproj
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -o /Users/runner/work/timeatlas-ios/timeatlas-ios/build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache
+
 CreateBuildDirectory /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Products
     cd /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas.xcodeproj
     builtin-create-build-directory /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Products
@@ -41,10 +45,6 @@ CreateBuildDirectory /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/
 CreateBuildDirectory /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex
     cd /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas.xcodeproj
     builtin-create-build-directory /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex
-
-ClangStatCache /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk /Users/runner/work/timeatlas-ios/timeatlas-ios/build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache
-    cd /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas.xcodeproj
-    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -o /Users/runner/work/timeatlas-ios/timeatlas-ios/build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache
 
 WriteAuxiliaryFile /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas-27e2d8faa83a3146bd53d281741b5862-VFS-iphonesimulator/all-product-headers.yaml
     cd /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas.xcodeproj
@@ -58,13 +58,13 @@ CreateBuildDirectory /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/
     cd /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas.xcodeproj
     builtin-create-build-directory /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
 
-WriteAuxiliaryFile /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/TimeAtlas.DependencyStaticMetadataFileList (in target 'TimeAtlas' from project 'TimeAtlas')
-    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
-    write-file /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/TimeAtlas.DependencyStaticMetadataFileList
-
 WriteAuxiliaryFile /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/TimeAtlas.hmap (in target 'TimeAtlas' from project 'TimeAtlas')
     cd /Users/runner/work/timeatlas-ios/timeatlas-ios
     write-file /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/TimeAtlas.hmap
+
+WriteAuxiliaryFile /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/TimeAtlas.DependencyStaticMetadataFileList (in target 'TimeAtlas' from project 'TimeAtlas')
+    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
+    write-file /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/TimeAtlas.DependencyStaticMetadataFileList
 
 WriteAuxiliaryFile /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/TimeAtlas.DependencyMetadataFileList (in target 'TimeAtlas' from project 'TimeAtlas')
     cd /Users/runner/work/timeatlas-ios/timeatlas-ios
@@ -140,36 +140,6 @@ EmitSwiftModule normal arm64 (in target 'TimeAtlas' from project 'TimeAtlas')
     cd /Users/runner/work/timeatlas-ios/timeatlas-ios
     
 
-SwiftCompile normal arm64 Compiling\ Theme.swift,\ TimeAtlasApp.swift,\ TimelineData.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Theme.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimeAtlasApp.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimelineData.swift (in target 'TimeAtlas' from project 'TimeAtlas')
-SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Theme.swift (in target 'TimeAtlas' from project 'TimeAtlas')
-    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
-    
-
-SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimeAtlasApp.swift (in target 'TimeAtlas' from project 'TimeAtlas')
-    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
-    
-
-SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimelineData.swift (in target 'TimeAtlas' from project 'TimeAtlas')
-    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
-    
-
-SwiftCompile normal arm64 Compiling\ EventEditor.swift,\ Models.swift,\ SeedData.swift,\ Sheets.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/EventEditor.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Models.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/SeedData.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Sheets.swift (in target 'TimeAtlas' from project 'TimeAtlas')
-SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/EventEditor.swift (in target 'TimeAtlas' from project 'TimeAtlas')
-    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
-    
-
-SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Models.swift (in target 'TimeAtlas' from project 'TimeAtlas')
-    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
-    
-
-SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/SeedData.swift (in target 'TimeAtlas' from project 'TimeAtlas')
-    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
-    
-
-SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Sheets.swift (in target 'TimeAtlas' from project 'TimeAtlas')
-    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
-    
-
 SwiftCompile normal arm64 Compiling\ TimelineRenderer.swift,\ TimelineScreen.swift,\ Viewport.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimelineRenderer.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimelineScreen.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Viewport.swift (in target 'TimeAtlas' from project 'TimeAtlas')
 SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimelineRenderer.swift (in target 'TimeAtlas' from project 'TimeAtlas')
     cd /Users/runner/work/timeatlas-ios/timeatlas-ios
@@ -192,9 +162,39 @@ SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtl
 
 Failed frontend command:
 /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/EventEditor.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Models.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/SeedData.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Sheets.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Theme.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimeAtlasApp.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimelineData.swift -primary-file /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimelineRenderer.swift -primary-file /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimelineScreen.swift -primary-file /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Viewport.swift -supplementary-output-file-map /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/supplementaryOutputs-3 -target arm64-apple-ios17.0-simulator -Xllvm -aarch64-use-tbi -enable-objc-interop -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -I /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Products/Debug-iphonesimulator -F /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Products/Debug-iphonesimulator -no-color-diagnostics -enable-testing -g -debug-info-format\=dwarf -dwarf-version\=4 -module-cache-path /Users/runner/work/timeatlas-ios/timeatlas-ios/build/ModuleCache.noindex -swift-version 5 -enforce-exclusivity\=checked -Onone -D DEBUG -serialize-debugging-options -const-gather-protocols-file /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/TimeAtlas_const_extract_protocols.json -enable-experimental-feature DebugDescriptionMacro -enable-bare-slash-regex -empty-abi-descriptor -validate-clang-modules-once -clang-build-session-file /Users/runner/work/timeatlas-ios/timeatlas-ios/build/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc /Users/runner/work/timeatlas-ios/timeatlas-ios -resource-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift -enable-anonymous-context-mangled-names -file-compilation-dir /Users/runner/work/timeatlas-ios/timeatlas-ios -Xcc -ivfsstatcache -Xcc /Users/runner/work/timeatlas-ios/timeatlas-ios/build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -Xcc -I/Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/swift-overrides.hmap -Xcc -iquote -Xcc /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/TimeAtlas-generated-files.hmap -Xcc -I/Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/TimeAtlas-own-target-headers.hmap -Xcc -I/Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/TimeAtlas-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/TimeAtlas-project-headers.hmap -Xcc -I/Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/DerivedSources -Xcc -DDEBUG\=1 -module-name TimeAtlas -frontend-parseable-output -disable-clang-spi -target-sdk-version 18.5 -target-sdk-name iphonesimulator18.5 -external-plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins\#/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server -external-plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/local/lib/swift/host/plugins\#/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server -in-process-plugin-server-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/lib/swift/host/plugins -o /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/TimelineRenderer.o -o /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/TimelineScreen.o -o /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/Viewport.o -index-unit-output-path /TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/TimelineRenderer.o -index-unit-output-path /TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/TimelineScreen.o -index-unit-output-path /TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/Viewport.o -index-store-path /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Index.noindex/DataStore -index-system-modules
-SwiftDriverJobDiscovery normal arm64 Emitting module for TimeAtlas (in target 'TimeAtlas' from project 'TimeAtlas')
+SwiftCompile normal arm64 Compiling\ EventEditor.swift,\ Models.swift,\ SeedData.swift,\ Sheets.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/EventEditor.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Models.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/SeedData.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Sheets.swift (in target 'TimeAtlas' from project 'TimeAtlas')
 
-SwiftDriverJobDiscovery normal arm64 Compiling Theme.swift, TimeAtlasApp.swift, TimelineData.swift (in target 'TimeAtlas' from project 'TimeAtlas')
+SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/EventEditor.swift (in target 'TimeAtlas' from project 'TimeAtlas')
+    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Models.swift (in target 'TimeAtlas' from project 'TimeAtlas')
+    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/SeedData.swift (in target 'TimeAtlas' from project 'TimeAtlas')
+    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Sheets.swift (in target 'TimeAtlas' from project 'TimeAtlas')
+    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
+    
+
+SwiftCompile normal arm64 Compiling\ Theme.swift,\ TimeAtlasApp.swift,\ TimelineData.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Theme.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimeAtlasApp.swift /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimelineData.swift (in target 'TimeAtlas' from project 'TimeAtlas')
+
+SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/Theme.swift (in target 'TimeAtlas' from project 'TimeAtlas')
+    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimeAtlasApp.swift (in target 'TimeAtlas' from project 'TimeAtlas')
+    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/TimeAtlas/TimelineData.swift (in target 'TimeAtlas' from project 'TimeAtlas')
+    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
+    
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for TimeAtlas (in target 'TimeAtlas' from project 'TimeAtlas')
 
 SwiftDriver\ Compilation\ Requirements TimeAtlas normal arm64 com.apple.xcode.tools.swift.compiler (in target 'TimeAtlas' from project 'TimeAtlas')
     cd /Users/runner/work/timeatlas-ios/timeatlas-ios
@@ -202,13 +202,15 @@ SwiftDriver\ Compilation\ Requirements TimeAtlas normal arm64 com.apple.xcode.to
 
 SwiftDriverJobDiscovery normal arm64 Compiling EventEditor.swift, Models.swift, SeedData.swift, Sheets.swift (in target 'TimeAtlas' from project 'TimeAtlas')
 
-Copy /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Products/Debug-iphonesimulator/TimeAtlas.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/TimeAtlas.swiftmodule (in target 'TimeAtlas' from project 'TimeAtlas')
-    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
-    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/TimeAtlas.swiftmodule /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Products/Debug-iphonesimulator/TimeAtlas.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+SwiftDriverJobDiscovery normal arm64 Compiling Theme.swift, TimeAtlasApp.swift, TimelineData.swift (in target 'TimeAtlas' from project 'TimeAtlas')
 
 SwiftMergeGeneratedHeaders /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/DerivedSources/TimeAtlas-Swift.h /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/TimeAtlas-Swift.h (in target 'TimeAtlas' from project 'TimeAtlas')
     cd /Users/runner/work/timeatlas-ios/timeatlas-ios
     builtin-swiftHeaderTool -arch arm64 /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/TimeAtlas-Swift.h -o /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/DerivedSources/TimeAtlas-Swift.h
+
+Copy /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Products/Debug-iphonesimulator/TimeAtlas.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/TimeAtlas.swiftmodule (in target 'TimeAtlas' from project 'TimeAtlas')
+    cd /Users/runner/work/timeatlas-ios/timeatlas-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/TimeAtlas.swiftmodule /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Products/Debug-iphonesimulator/TimeAtlas.swiftmodule/arm64-apple-ios-simulator.swiftmodule
 
 Copy /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Products/Debug-iphonesimulator/TimeAtlas.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/timeatlas-ios/timeatlas-ios/build/Build/Intermediates.noindex/TimeAtlas.build/Debug-iphonesimulator/TimeAtlas.build/Objects-normal/arm64/TimeAtlas.swiftdoc (in target 'TimeAtlas' from project 'TimeAtlas')
     cd /Users/runner/work/timeatlas-ios/timeatlas-ios
