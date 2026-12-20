@@ -327,7 +327,7 @@ enum TimelineRenderer {
             let px = min(max(px0, plot.left), plot.right)
             let label = "★ \(e.title)"
             let fs: CGFloat = 10.5
-            let w = min(textWidth(label, size: fs) + 18, 156)
+            let w = min(textWidth(label, size: fs) + 26, 172)
             let x = clampX(px - w / 2, w, plot)
             var placed = false
             for lane in 0..<3 {
@@ -340,7 +340,7 @@ enum TimelineRenderer {
                     let rp = Path(roundedRect: r, cornerRadius: 11)
                     ctx.fill(rp, with: .color(Color(hex: 0x151A36).opacity(0.95)))
                     ctx.stroke(rp, with: .color(e.category.color.opacity(0.62)), lineWidth: 0.8)
-                    let txt = truncate(label, maxWidth: r.width - 18, size: fs)
+                    let txt = truncate(label, maxWidth: r.width - 14, size: fs)
                     drawText(&ctx, txt, at: CGPoint(x: r.midX, y: r.midY), anchor: .center,
                              size: fs, weight: .semibold, color: Color.white.opacity(0.95))
                     hits.add(r, .event(e.id))
@@ -451,7 +451,7 @@ enum TimelineRenderer {
             let px0 = plot.x(for: e.start, vp: vp)
             if px0 < plot.left - 20 || px0 > plot.right + 20 { continue }
             let px = min(max(px0, plot.left), plot.right)
-            let w: CGFloat = 150
+            let w: CGFloat = 168
             let x = clampX(px - w / 2, w, plot)
             var placed = false
             for lane in 0..<4 {
@@ -466,7 +466,7 @@ enum TimelineRenderer {
                     ctx.stroke(rp, with: .color(e.category.color.opacity(0.58)), lineWidth: 0.8)
                     ctx.fill(Path(roundedRect: CGRect(x: r.minX + 5, y: r.minY + 6, width: 3, height: r.height - 12), cornerRadius: 1.5), with: .color(e.category.color))
                     let fs: CGFloat = 10.5
-                    let txt = truncate("\(monthDayText(e.start)) \(e.title)", maxWidth: w - 24, size: fs)
+                    let txt = truncate("\(monthDayText(e.start)) \(e.title)", maxWidth: w - 16, size: fs)
                     drawText(&ctx, txt, at: CGPoint(x: r.minX + 14, y: r.midY), anchor: .leading,
                              size: fs, weight: .semibold, color: Color.white.opacity(0.95))
                     hits.add(r, .event(e.id))
@@ -681,7 +681,7 @@ enum TimelineRenderer {
             var rowY = startY
             for i in 0..<maxRows {
                 let e = list[i]
-                let r = CGRect(x: xs + 3, y: rowY, width: w - 6, height: chipH)
+                let r = CGRect(x: xs + 2, y: rowY, width: w - 4, height: chipH)
                 drawWeekChip(&ctx, r, e)
                 hits.add(r, .event(e.id))
                 rowY += chipH + chipGap
@@ -699,13 +699,13 @@ enum TimelineRenderer {
         ctx.stroke(rp, with: .color(e.category.color.opacity(0.40)), lineWidth: 0.7)
         ctx.fill(Path(roundedRect: CGRect(x: r.minX, y: r.minY + 5, width: 2.5, height: r.height - 10), cornerRadius: 1.25),
                  with: .color(e.category.color.opacity(0.9)))
-        let tx = r.minX + 7
-        let mw = r.width - 12
+        let tx = r.minX + 6
+        let mw = r.width - 10
         drawText(&ctx, DateText.hm(e.start), at: CGPoint(x: tx, y: r.minY + 10), anchor: .leading,
                  size: 8, weight: .semibold, color: e.category.color.opacity(0.95))
-        let title = truncate("\(e.category.emoji) \(e.title)", maxWidth: mw, size: 9.5)
+        let title = truncate(e.title, maxWidth: mw, size: 9.2)
         drawText(&ctx, title, at: CGPoint(x: tx, y: r.minY + 22), anchor: .leading,
-                 size: 9.5, weight: .semibold, color: Color.white.opacity(0.94))
+                 size: 9.2, weight: .semibold, color: Color.white.opacity(0.94))
     }
 
     // MARK: - L4 / L5 · Day / Hour (横向甘特式事件块)
@@ -751,13 +751,14 @@ enum TimelineRenderer {
         let gap: CGFloat = 8
         let topY = axisY + 40
         var laneEnds: [CGFloat] = []
+        var placed: [(e: TimelineEvent, rect: CGRect, xs0: CGFloat)] = []
 
         for e in evs {
             let xs0 = plot.x(for: e.start, vp: vp)
             let rawEnd = e.isSpan ? (e.end ?? (e.start + 1800)) : (e.start + 1800)
             let xe0 = plot.x(for: rawEnd, vp: vp)
             var xs = xs0
-            let w = max(detailed ? 112 : 92, xe0 - xs0)
+            let w = max(detailed ? 132 : 116, xe0 - xs0)
             if xs + w < plot.left - 8 { continue }
             if xs < plot.left { xs = plot.left }
             var xe = xs + w
@@ -781,20 +782,24 @@ enum TimelineRenderer {
 
             let y = topY + CGFloat(lane) * (blockH + gap)
             if y + blockH > plot.bottom + 2 { continue }
+            placed.append((e, CGRect(x: xs, y: y, width: ww, height: blockH), xs0))
+        }
 
-            // 轴上时间标记与连接线
+        // 先画轴上标记与连接线，避免压住卡片文字
+        for item in placed {
+            let xs0 = item.xs0
             if xs0 >= plot.left - 2 && xs0 <= plot.right + 2 {
                 let ax = min(max(xs0, plot.left), plot.right)
                 var cp = Path()
                 cp.move(to: CGPoint(x: ax, y: axisY + 4))
-                cp.addLine(to: CGPoint(x: ax, y: y))
-                ctx.stroke(cp, with: .color(e.category.color.opacity(0.6)), lineWidth: 1.2)
-                ctx.fill(Path(ellipseIn: CGRect(x: ax - 3.5, y: axisY - 3.5, width: 7, height: 7)), with: .color(e.category.color))
+                cp.addLine(to: CGPoint(x: ax, y: item.rect.minY))
+                ctx.stroke(cp, with: .color(item.e.category.color.opacity(0.5)), lineWidth: 1.2)
+                ctx.fill(Path(ellipseIn: CGRect(x: ax - 3.5, y: axisY - 3.5, width: 7, height: 7)), with: .color(item.e.category.color))
             }
-
-            let r = CGRect(x: xs, y: y, width: ww, height: blockH)
-            drawEventBlock(&ctx, r, e, detailed: detailed)
-            hits.add(r, .event(e.id))
+        }
+        for item in placed {
+            drawEventBlock(&ctx, item.rect, item.e, detailed: detailed)
+            hits.add(item.rect, .event(item.e.id))
         }
     }
 
@@ -821,7 +826,7 @@ enum TimelineRenderer {
         }
 
         if !detailed {
-            let title = truncate("\(e.category.emoji) \(e.title)", maxWidth: maxW, size: 12)
+            let title = truncate(e.title, maxWidth: maxW, size: 12)
             drawText(&ctx, title, at: CGPoint(x: tx, y: r.minY + 14), anchor: .leading,
                      size: 12, weight: .semibold, color: Color.white)
             let sub = truncate("\(timeStr) · \(e.category.name)", maxWidth: maxW, size: 9.5)
