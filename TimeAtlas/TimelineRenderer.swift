@@ -287,10 +287,10 @@ enum TimelineRenderer {
             let topY = axisY - barH
             let rr = CGRect(x: xs + 0.6, y: topY, width: max(1, w - 1.2), height: barH)
             let rp = Path(roundedRect: rr, cornerRadius: min(5, w * 0.3))
-            let g = Gradient(colors: [cat.opacity(count > 0 ? 0.78 : 0.16), cat.opacity(count > 0 ? 0.16 : 0.05)])
+            let g = Gradient(colors: [cat.opacity(count > 0 ? 0.60 : 0.10), cat.opacity(count > 0 ? 0.10 : 0.035)])
             ctx.fill(rp, with: .linearGradient(g, startPoint: CGPoint(x: rp.boundingRect.midX, y: topY), endPoint: CGPoint(x: rp.boundingRect.midX, y: axisY)))
             if count > 0 {
-                ctx.stroke(rp, with: .color(cat.opacity(0.6)), lineWidth: 0.7)
+                ctx.stroke(rp, with: .color(cat.opacity(0.38)), lineWidth: 0.7)
             }
 
             // 刻度
@@ -305,17 +305,13 @@ enum TimelineRenderer {
                 if cx > plot.left + 12 && cx < plot.right - 12 {
                     drawText(&ctx, "\(year)", at: CGPoint(x: cx, y: axisY + 16), anchor: .center,
                              size: 9.5, weight: .semibold, color: Color.white.opacity(0.74))
-                    if pxPerYear * CGFloat(labelStep) >= 34 {
+                    if pxPerYear * CGFloat(labelStep) >= 54 {
                         drawText(&ctx, "\(max(0, year - y0))岁", at: CGPoint(x: cx, y: axisY + 29), anchor: .center,
                                  size: 8, weight: .medium, color: Color.white.opacity(0.38))
                     }
                 }
             }
 
-            // 里程碑星标（贴在柱顶）
-            if let ms = stat?.milestone, count > 0, w >= 7 {
-                drawText(&ctx, "★", at: CGPoint(x: xs + w / 2, y: topY - 8), anchor: .center, size: 8.5, weight: .bold, color: Color(hex: 0xFFD66B))
-            }
         }
 
         // 里程碑药丸（在顶部车道排布，避免重叠）
@@ -330,16 +326,12 @@ enum TimelineRenderer {
             let w = min(textWidth(label, size: fs) + 26, 172)
             let x = clampX(px - w / 2, w, plot)
             var placed = false
-            for lane in 0..<3 {
+            for lane in 0..<2 {
                 let r = CGRect(x: x, y: laneAreaTop + CGFloat(lane) * lanePitch, width: max(40, w), height: 22)
                 if space.claim(r) {
-                    var lp = Path()
-                    lp.move(to: CGPoint(x: px, y: r.maxY))
-                    lp.addLine(to: CGPoint(x: px, y: axisY - 2))
-                    ctx.stroke(lp, with: .color(e.category.color.opacity(0.42)), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
                     let rp = Path(roundedRect: r, cornerRadius: 11)
                     ctx.fill(rp, with: .color(Color(hex: 0x151A36).opacity(0.95)))
-                    ctx.stroke(rp, with: .color(e.category.color.opacity(0.62)), lineWidth: 0.8)
+                    ctx.stroke(rp, with: .color(e.category.color.opacity(0.42)), lineWidth: 0.8)
                     let txt = truncate(label, maxWidth: r.width - 14, size: fs)
                     drawText(&ctx, txt, at: CGPoint(x: r.midX, y: r.midY), anchor: .center,
                              size: fs, weight: .semibold, color: Color.white.opacity(0.95))
@@ -454,16 +446,12 @@ enum TimelineRenderer {
             let w: CGFloat = 168
             let x = clampX(px - w / 2, w, plot)
             var placed = false
-            for lane in 0..<4 {
+            for lane in 0..<3 {
                 let r = CGRect(x: x, y: laneTop + CGFloat(lane) * lanePitch, width: w, height: 22)
                 if space.claim(r) {
-                    var lp = Path()
-                    lp.move(to: CGPoint(x: px, y: r.maxY))
-                    lp.addLine(to: CGPoint(x: px, y: axisY - 14))
-                    ctx.stroke(lp, with: .color(e.category.color.opacity(0.45)), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
                     let rp = Path(roundedRect: r, cornerRadius: 11)
                     ctx.fill(rp, with: .color(Color(hex: 0x161B36).opacity(0.95)))
-                    ctx.stroke(rp, with: .color(e.category.color.opacity(0.58)), lineWidth: 0.8)
+                    ctx.stroke(rp, with: .color(e.category.color.opacity(0.42)), lineWidth: 0.8)
                     ctx.fill(Path(roundedRect: CGRect(x: r.minX + 5, y: r.minY + 6, width: 3, height: r.height - 12), cornerRadius: 1.5), with: .color(e.category.color))
                     let fs: CGFloat = 10.5
                     let txt = truncate("\(monthDayText(e.start)) \(e.title)", maxWidth: w - 16, size: fs)
@@ -571,16 +559,13 @@ enum TimelineRenderer {
                 drawText(&ctx, "\(list.count)", at: CGPoint(x: rect.midX, y: rect.midY), anchor: .center, size: 10, weight: .bold, color: Color.white)
                 hits.add(rect, .cluster(time: dayMid, span: 24 * 3600))
             } else {
-                for e in list {
-                    let x = plot.x(for: e.start, vp: vp)
-                    if x < plot.left - 4 || x > plot.right + 4 { continue }
-                    let dot = CGRect(x: x - 3.5, y: axisY - 3.5, width: 7, height: 7)
-                    ctx.fill(Path(ellipseIn: dot), with: .color(e.category.color))
-                    ctx.stroke(Path(ellipseIn: dot), with: .color(Color.white.opacity(0.35)), lineWidth: 0.6)
-                }
+                let cat = TimelineData.dominant(list)
+                let dot = CGRect(x: bx - 4, y: axisY - 4, width: 8, height: 8)
+                ctx.fill(Path(ellipseIn: dot), with: .color(cat.color.opacity(0.92)))
+                ctx.stroke(Path(ellipseIn: dot), with: .color(Color.white.opacity(0.28)), lineWidth: 0.6)
             }
 
-            for e in list where e.importance >= 2 {
+            for e in list where e.importance >= 3 {
                 let px0 = plot.x(for: e.start, vp: vp)
                 if px0 < plot.left - 10 || px0 > plot.right + 10 { continue }
                 let px = min(max(px0, plot.left), plot.right)
@@ -590,22 +575,14 @@ enum TimelineRenderer {
                 let w = min(textWidth(label, size: fs) + 18 + star, 164)
                 let x = clampX(px - w / 2, w, plot)
                 var placed = false
-                for lane in 0..<5 {
+                for lane in 0..<3 {
                     let r = CGRect(x: x, y: plot.top + 12 + CGFloat(lane) * 25, width: max(40, w), height: 22)
                     if space.claim(r) {
-                        var lp = Path()
-                        lp.move(to: CGPoint(x: px, y: r.maxY))
-                        lp.addLine(to: CGPoint(x: px, y: axisY - 12))
-                        ctx.stroke(lp, with: .color(e.category.color.opacity(0.42)), lineWidth: 0.8)
                         let rp = Path(roundedRect: r, cornerRadius: 11)
                         ctx.fill(rp, with: .color(Color(hex: 0x151A36).opacity(0.95)))
-                        ctx.stroke(rp, with: .color(e.category.color.opacity(e.importance >= 3 ? 0.66 : 0.42)), lineWidth: 0.8)
-                        if e.importance >= 3 {
-                            drawText(&ctx, "★", at: CGPoint(x: r.minX + 11, y: r.midY), anchor: .center, size: 8.5, weight: .bold, color: e.category.color)
-                            drawText(&ctx, label, at: CGPoint(x: r.minX + 19, y: r.midY), anchor: .leading, size: fs, weight: .semibold, color: Color.white.opacity(0.95))
-                        } else {
-                            drawText(&ctx, label, at: CGPoint(x: r.minX + 9, y: r.midY), anchor: .leading, size: fs, weight: .medium, color: Color.white.opacity(0.92))
-                        }
+                        ctx.stroke(rp, with: .color(e.category.color.opacity(0.45)), lineWidth: 0.8)
+                        drawText(&ctx, "★", at: CGPoint(x: r.minX + 11, y: r.midY), anchor: .center, size: 8.5, weight: .bold, color: e.category.color)
+                        drawText(&ctx, label, at: CGPoint(x: r.minX + 19, y: r.midY), anchor: .leading, size: fs, weight: .semibold, color: Color.white.opacity(0.95))
                         hits.add(r, .event(e.id))
                         placed = true
                         break
@@ -662,7 +639,7 @@ enum TimelineRenderer {
                      size: 10, weight: .semibold, color: isToday ? Palette.cyan : Color.white.opacity(0.55))
             drawText(&ctx, "\(dayNum)", at: CGPoint(x: xs + 8, y: top + 36), anchor: .leading,
                      size: 20, weight: .bold, color: isToday ? Palette.cyan : Color.white.opacity(0.94))
-            if dayNum == 1 || guardN == 1 || w >= 40 {
+            if dayNum == 1 || guardN == 1 {
                 drawText(&ctx, "\(monthNum)月", at: CGPoint(x: xe - 6, y: top + 15), anchor: .trailing,
                          size: 8.5, weight: .medium, color: Color.white.opacity(0.36))
             }
@@ -785,16 +762,12 @@ enum TimelineRenderer {
             placed.append((e, CGRect(x: xs, y: y, width: ww, height: blockH), xs0))
         }
 
-        // 先画轴上标记与连接线，避免压住卡片文字
+        // 轴上小圆点标出每个事件的起始位置
         for item in placed {
             let xs0 = item.xs0
             if xs0 >= plot.left - 2 && xs0 <= plot.right + 2 {
                 let ax = min(max(xs0, plot.left), plot.right)
-                var cp = Path()
-                cp.move(to: CGPoint(x: ax, y: axisY + 4))
-                cp.addLine(to: CGPoint(x: ax, y: item.rect.minY))
-                ctx.stroke(cp, with: .color(item.e.category.color.opacity(0.5)), lineWidth: 1.2)
-                ctx.fill(Path(ellipseIn: CGRect(x: ax - 3.5, y: axisY - 3.5, width: 7, height: 7)), with: .color(item.e.category.color))
+                ctx.fill(Path(ellipseIn: CGRect(x: ax - 3, y: axisY - 3, width: 6, height: 6)), with: .color(item.e.category.color))
             }
         }
         for item in placed {
