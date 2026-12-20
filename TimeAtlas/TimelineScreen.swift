@@ -515,31 +515,30 @@ struct TimelineScreen: View {
     private func dragGesture(size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 8)
             .onChanged { value in
-                // 右侧缩略时间轴：拖动即跳转
-                if value.startLocation.x > size.width - 52 {
-                    let plot = PlotArea(width: size.width, height: size.height)
-                    let f = max(0.0, min(1.0, Double((value.location.y - plot.top) / plot.height)))
+                let plot = PlotArea(width: size.width, height: size.height)
+                // 底部横向缩略时间轴：拖动即跳转
+                if abs(value.startLocation.y - plot.minimapY) < 18 {
+                    let f = max(0.0, min(1.0, Double((value.location.x - plot.left) / plot.plotW)))
                     let total = store.nowT - store.birthT
-                    let t = store.nowT - f * total
+                    let t = store.birthT + f * total
                     let sp = cam.vp.span
                     cam.setDirect(center: clampCenter(t, span: sp), span: sp)
                     return
                 }
-                let plot = PlotArea(width: size.width, height: size.height)
                 if dragStartCenter == nil {
                     cam.stop()
                     dragStartCenter = cam.vp.centerT
                 }
                 guard let start = dragStartCenter else { return }
-                let delta = Double(value.translation.height) / Double(plot.height) * cam.vp.span
+                let delta = Double(value.translation.width) / Double(plot.plotW) * cam.vp.span
                 cam.setDirect(center: clampCenter(start - delta, span: cam.vp.span), span: cam.vp.span)
             }
             .onEnded { value in
-                if value.startLocation.x > size.width - 52 { return }
+                let plot = PlotArea(width: size.width, height: size.height)
+                if abs(value.startLocation.y - plot.minimapY) < 18 { return }
                 guard let start = dragStartCenter else { return }
                 dragStartCenter = nil
-                let plot = PlotArea(width: size.width, height: size.height)
-                let predicted = Double(value.predictedEndTranslation.height) / Double(plot.height) * cam.vp.span
+                let predicted = Double(value.predictedEndTranslation.width) / Double(plot.plotW) * cam.vp.span
                 let target = clampCenter(start - predicted, span: cam.vp.span)
                 cam.animate(center: target)
             }
@@ -552,12 +551,12 @@ struct TimelineScreen: View {
                 if pinchStartSpan == nil {
                     cam.stop()
                     pinchStartSpan = cam.vp.span
-                    pinchAnchorY = value.startLocation.y
-                    pinchAnchorT = plot.t(atY: value.startLocation.y, vp: cam.vp)
+                    pinchAnchorY = value.startLocation.x
+                    pinchAnchorT = plot.t(atX: value.startLocation.x, vp: cam.vp)
                 }
                 guard let s0 = pinchStartSpan else { return }
                 let newSpan = min(max(s0 / Double(value.magnification), Viewport.minSpan), Viewport.maxSpan)
-                let c = pinchAnchorT - Double((plot.midY - pinchAnchorY) / plot.height) * newSpan
+                let c = pinchAnchorT + Double((plot.midX - pinchAnchorY) / plot.plotW) * newSpan
                 cam.setDirect(center: c, span: newSpan)
             }
             .onEnded { _ in
@@ -604,9 +603,9 @@ struct TimelineScreen: View {
             return
         }
         let plot = PlotArea(width: size.width, height: size.height)
-        let tA = plot.t(atY: p.y, vp: cam.vp)
+        let tA = plot.t(atX: p.x, vp: cam.vp)
         let newSpan = max(Viewport.minSpan, cam.vp.span / 3.2)
-        let c = tA - Double((plot.midY - p.y) / plot.height) * newSpan
+        let c = tA - Double((p.x - plot.midX) / plot.plotW) * newSpan
         selected = nil
         cam.animate(to: Viewport(centerT: clampCenter(c, span: newSpan), span: newSpan))
     }

@@ -89,30 +89,46 @@ enum Preset: String, CaseIterable {
 }
 
 struct PlotArea {
+    let width: CGFloat
+    let height: CGFloat
+    /// 画布左右边界
+    let left: CGFloat
+    let right: CGFloat
     let top: CGFloat
     let bottom: CGFloat
-    let width: CGFloat
-    let axisX: CGFloat
-    /// 内容区右边界（右侧留给缩略时间轴）
-    let trailX: CGFloat
+    /// 底部横向缩略时间轴所在高度
+    let minimapY: CGFloat
 
     init(width: CGFloat, height: CGFloat) {
         self.width = width
+        self.height = height
         self.top = 96
-        self.bottom = max(260, height - 112)
-        self.axisX = 72
-        self.trailX = width - 48
+        let dockTop = height - 118
+        self.minimapY = dockTop - 22
+        self.bottom = minimapY - 14
+        self.left = 18
+        self.right = width - 18
     }
 
-    var height: CGFloat { max(1, bottom - top) }
+    var plotW: CGFloat { max(1, right - left) }
+    var midX: CGFloat { (left + right) / 2 }
+    var plotH: CGFloat { max(1, bottom - top) }
     var midY: CGFloat { (top + bottom) / 2 }
 
-    func y(for t: Double, vp: Viewport) -> CGFloat {
-        midY - CGFloat((t - vp.centerT) / vp.span) * height
+    /// 时间从左往右：t 越大 x 越大
+    func x(for t: Double, vp: Viewport) -> CGFloat {
+        midX + CGFloat((t - vp.centerT) / vp.span) * plotW
     }
 
-    func t(atY y: CGFloat, vp: Viewport) -> Double {
-        vp.centerT + Double((midY - y) / height) * vp.span
+    func t(atX x: CGFloat, vp: Viewport) -> Double {
+        vp.centerT + Double((x - midX) / plotW) * vp.span
+    }
+
+    /// 缩略轴用：从生日到现在的全量映射
+    func mapX(for t: Double, birth: Double, now: Double) -> CGFloat {
+        let total = max(1, now - birth)
+        let f = min(max((t - birth) / total, 0), 1)
+        return left + CGFloat(f) * plotW
     }
 }
 

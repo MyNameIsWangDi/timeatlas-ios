@@ -37,6 +37,7 @@ final class LabelSpace {
     func reserve(_ r: CGRect) { rects.append(r) }
 }
 
+/// 横向时间画布：时间从左往右流动，缩放/拖动/双击/双指都以 X 轴为时间轴。
 enum TimelineRenderer {
 
     // MARK: - Layer blending
@@ -74,7 +75,6 @@ enum TimelineRenderer {
     static func draw(_ ctx: inout GraphicsContext, size: CGSize, vp: Viewport, data: TimelineData, hits: HitRegistry) {
         let plot = PlotArea(width: size.width, height: size.height)
         hits.reset()
-        drawAxis(&ctx, plot)
 
         let active = layers(for: vp.span)
         for item in active {
@@ -140,6 +140,12 @@ enum TimelineRenderer {
         ctx.draw(t, at: point, anchor: anchor)
     }
 
+    static func clampX(_ x: CGFloat, _ w: CGFloat, _ plot: PlotArea) -> CGFloat {
+        let lo = plot.left
+        let hi = max(plot.left, plot.right - w)
+        return min(max(x, lo), hi)
+    }
+
     // MARK: - Date helpers
 
     static func startOfDay(_ t: Double) -> Double {
@@ -169,210 +175,194 @@ enum TimelineRenderer {
         return "\(c.month ?? 1) 月 \(c.day ?? 1) 日"
     }
 
-    static func monthDayShort(_ t: Double) -> String {
-        let c = TimelineCal.cal.dateComponents([.month, .day], from: Date(timeIntervalSince1970: t))
-        return "\(c.month ?? 1)/\(c.day ?? 1)"
-    }
-
-    static func tickStep(span: Double, height: CGFloat) -> Double {
-        let raw = span * 18.0 / Double(max(1, height))
+    static func tickStep(span: Double, length: CGFloat) -> Double {
+        let raw = span * 50.0 / Double(max(1, length))
         let cands: [Double] = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400]
         for c in cands where c >= raw { return c }
         return 86400 * 7
     }
 
-    // MARK: - Axis / Now / Minimap
-
-    static func drawAxis(_ ctx: inout GraphicsContext, _ plot: PlotArea) {
-        let x = plot.axisX
-        var p = Path()
-        p.move(to: CGPoint(x: x, y: plot.top - 14))
-        p.addLine(to: CGPoint(x: x, y: plot.bottom + 14))
-        ctx.stroke(p, with: .color(Palette.cyan.opacity(0.09)), style: StrokeStyle(lineWidth: 16, lineCap: .round))
-        ctx.stroke(p, with: .color(Palette.cyan.opacity(0.18)), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-        let g = Gradient(colors: [Palette.violet, Palette.cyan])
-        ctx.stroke(p, with: .linearGradient(g, startPoint: CGPoint(x: x, y: plot.top), endPoint: CGPoint(x: x, y: plot.bottom)),
-                   style: StrokeStyle(lineWidth: 2, lineCap: .round))
-    }
+    // MARK: - Now line / Minimap
 
     static func drawNow(_ ctx: inout GraphicsContext, _ plot: PlotArea, _ vp: Viewport, _ data: TimelineData) {
-        let y = plot.y(for: data.nowT, vp: vp)
-        if y < plot.top - 6 || y > plot.bottom + 6 { return }
+        let x = plot.x(for: data.nowT, vp: vp)
+        if x < plot.left - 8 || x > plot.right + 8 { return }
+        let cx = min(max(x, plot.left), plot.right)
         var p = Path()
-        p.move(to: CGPoint(x: plot.axisX, y: y))
-        p.addLine(to: CGPoint(x: plot.trailX, y: y))
-        ctx.stroke(p, with: .color(Color.white.opacity(0.35)), style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
+        p.move(to: CGPoint(x: cx, y: plot.top - 6))
+        p.addLine(to: CGPoint(x: cx, y: plot.bottom + 6))
+        ctx.stroke(p, with: .color(Color.white.opacity(0.30)), style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
 
         let label = "今天"
         let w = textWidth(label, size: 11) + 20
-        let r = CGRect(x: plot.trailX - w, y: y - 10, width: w, height: 20)
+        let px = clampX(cx - w / 2, w, plot)
+        let r = CGRect(x: px, y: plot.top - 26, width: w, height: 20)
         ctx.fill(Path(roundedRect: r, cornerRadius: 10), with: .color(Palette.cyan.opacity(0.95)))
         drawText(&ctx, label, at: CGPoint(x: r.midX, y: r.midY), anchor: .center, size: 11, weight: .bold, color: Color(hex: 0x05202B))
     }
 
     static func drawMinimap(_ ctx: inout GraphicsContext, _ plot: PlotArea, _ vp: Viewport, _ data: TimelineData) {
-        let w: CGFloat = 14
-        let x = plot.width - 30
-        let top = plot.top
-        let h = plot.height
-        let bg = CGRect(x: x, y: top, width: w, height: h)
-        ctx.fill(Path(roundedRect: bg, cornerRadius: 7), with: .color(Color.white.opacity(0.06)))
-        ctx.stroke(Path(roundedRect: bg, cornerRadius: 7), with: .color(Color.white.opacity(0.12)), lineWidth: 0.8)
+        let y = plot.minimapY
+        let h: CGFloat = 10
+        let track = CGRect(x: plot.left, y: y - h / 2, width: plot.plotW, height: h)
+        ctx.fill(Path(roundedRect: track, cornerRadius: 5), with: .color(Color.white.opacity(0.07)))
+        ctx.stroke(Path(roundedRect: track, cornerRadius: 5), with: .color(Color.white.opacity(0.12)), lineWidth: 0.8)
 
         let bins = data.minimapBins
         let n = bins.count
         if n > 0 {
+            let bw = max(1.2, plot.plotW / CGFloat(n) - 0.5)
             for i in 0..<n {
                 let v = bins[i]
                 if v <= 0.02 { continue }
-                let yy = top + h - CGFloat(i + 1) / CGFloat(n) * h
-                let bw = 2 + CGFloat(v) * 8
-                let bh = max(1.5, h / CGFloat(n) - 0.5)
-                let r = CGRect(x: x + (w - bw) / 2, y: yy, width: bw, height: bh)
-                ctx.fill(Path(roundedRect: r, cornerRadius: 1), with: .color(Palette.cyan.opacity(0.55)))
+                let bx = plot.left + CGFloat(i) / CGFloat(n) * plot.plotW
+                let bh: CGFloat = 2 + CGFloat(v) * 7
+                let r = CGRect(x: bx, y: y - bh / 2, width: bw, height: bh)
+                ctx.fill(Path(roundedRect: r, cornerRadius: 1), with: .color(Palette.cyan.opacity(0.6)))
             }
         }
 
         let lo = vp.centerT - vp.span / 2
         let hi = vp.centerT + vp.span / 2
-        let total = max(1, data.nowT - data.birthT)
-        let fTop = top + h * CGFloat(max(0, min(1, (data.nowT - hi) / total)))
-        let fBot = top + h * CGFloat(max(0, min(1, (data.nowT - lo) / total)))
-        let fy = min(fTop, fBot)
-        let fh = max(8, abs(fBot - fTop))
-        let frame = CGRect(x: x - 3, y: fy, width: w + 6, height: fh)
-        ctx.fill(Path(roundedRect: frame, cornerRadius: 8), with: .color(Color.white.opacity(0.10)))
-        ctx.stroke(Path(roundedRect: frame, cornerRadius: 8), with: .color(Color.white.opacity(0.9)), lineWidth: 1.5)
+        let x1 = plot.mapX(for: lo, birth: data.birthT, now: data.nowT)
+        let x2 = plot.mapX(for: hi, birth: data.birthT, now: data.nowT)
+        let fx = min(x1, x2)
+        let fw = max(10, abs(x2 - x1))
+        let frame = CGRect(x: fx, y: y - 10, width: fw, height: 20)
+        ctx.fill(Path(roundedRect: frame, cornerRadius: 10), with: .color(Color.white.opacity(0.10)))
+        ctx.stroke(Path(roundedRect: frame, cornerRadius: 10), with: .color(Color.white.opacity(0.9)), lineWidth: 1.5)
     }
 
-    // MARK: - L0 · Life
+    // MARK: - L0 · Life (横向：年度柱状山脉)
 
     static func drawLife(_ ctx: inout GraphicsContext, _ plot: PlotArea, _ vp: Viewport, _ data: TimelineData, _ hits: HitRegistry) {
         let lo = vp.centerT - vp.span * 0.6
         let hi = vp.centerT + vp.span * 0.6
-        let space = LabelSpace()
         let cal = TimelineCal.cal
         let y0 = cal.component(.year, from: Date(timeIntervalSince1970: data.birthT))
         let y1 = cal.component(.year, from: Date(timeIntervalSince1970: data.nowT))
+        guard y1 >= y0 && y1 - y0 <= 120 else { return }
         let neutral = Color(hex: 0x5C668E)
+        let axisY = plot.bottom - 46
+        let day = 86400.0
+        let pxPerYear = plot.plotW / CGFloat(max(1, vp.span / (365.25 * day)))
+        let labelStep = max(1, Int(ceil(34.0 / max(1, pxPerYear))))
+        let laneAreaTop = plot.top + 8
+        let lanePitch: CGFloat = 26
+        let barTopLimit = plot.top + 90
+        let maxH = max(40, axisY - barTopLimit)
 
-        // 1. 年度色带（按当年主导分类着色）
-        if y1 >= y0 && y1 - y0 <= 120 {
-            for year in y0...y1 {
-                let s = yearStart(year)
-                let rawEnd = yearStart(year + 1)
-                let e = min(rawEnd, data.nowT + 86400 * 2)
-                if rawEnd < lo || s > hi { continue }
-                let yTop = max(plot.top, plot.y(for: e, vp: vp))
-                let yBot = min(plot.bottom, plot.y(for: s, vp: vp))
-                let hBand = yBot - yTop
-                if hBand < 3 { continue }
-                let stat = data.yearStats[year]
-                let count = stat?.count ?? 0
-                let cat = stat?.topCategory.color ?? neutral
-                let rect = CGRect(x: 20, y: yTop + 1, width: plot.trailX - 20, height: max(1, hBand - 2))
-                let rp = Path(roundedRect: rect, cornerRadius: 10)
-                ctx.fill(rp, with: .color(cat.opacity(count > 0 ? 0.10 : 0.035)))
-                ctx.stroke(rp, with: .color(cat.opacity(count > 0 ? 0.24 : 0.10)), lineWidth: 0.8)
-                ctx.fill(Path(roundedRect: CGRect(x: 20, y: yTop + 4, width: 3.5, height: max(2, hBand - 8)), cornerRadius: 1.75),
-                         with: .color(cat.opacity(count > 0 ? 0.9 : 0.25)))
+        var maxC = 1
+        for y in y0...y1 {
+            if let st = data.yearStats[y] { maxC = max(maxC, st.count) }
+        }
 
-                if hBand >= 15 {
-                    let age = max(0, year - y0)
-                    let title = "\(year) · \(age) 岁"
-                    drawText(&ctx, title, at: CGPoint(x: plot.axisX + 12, y: yTop + 13), anchor: .leading,
-                             size: 11.5, weight: .semibold, color: Color.white.opacity(count > 0 ? 0.92 : 0.38))
-                    if count > 0 {
-                        drawText(&ctx, "\(count) 件", at: CGPoint(x: plot.trailX - 8, y: yTop + 13), anchor: .trailing,
-                                 size: 9.5, weight: .medium, color: Color.white.opacity(0.45))
+        // 基线
+        var axis = Path()
+        axis.move(to: CGPoint(x: plot.left, y: axisY))
+        axis.addLine(to: CGPoint(x: plot.right, y: axisY))
+        ctx.stroke(axis, with: .color(Color.white.opacity(0.18)), lineWidth: 1)
+
+        // 年度柱（带锯齿山脉感的渐变条）
+        for year in (y0...y1).reversed() {
+            let s = yearStart(year)
+            let rawEnd = yearStart(year + 1)
+            let e = min(rawEnd, data.nowT + day * 2)
+            if rawEnd < lo || s > hi { continue }
+            let x1 = plot.x(for: s, vp: vp)
+            let x2 = plot.x(for: e, vp: vp)
+            let xs = max(plot.left, x1)
+            let xe = min(plot.right, x2)
+            let w = xe - xs
+            if w < 1.2 { continue }
+
+            let stat = data.yearStats[year]
+            let count = stat?.count ?? 0
+            let cat: Color = stat?.topCategory.color ?? neutral
+            var barH: CGFloat = 4
+            if count > 0 {
+                let ratio = Double(count) / Double(maxC)
+                barH = max(8, maxH * CGFloat(pow(max(0, ratio), 0.62)))
+            }
+            let topY = axisY - barH
+            let rr = CGRect(x: xs + 0.6, y: topY, width: max(1, w - 1.2), height: barH)
+            let rp = Path(roundedRect: rr, cornerRadius: min(5, w * 0.3))
+            let g = Gradient(colors: [cat.opacity(count > 0 ? 0.78 : 0.16), cat.opacity(count > 0 ? 0.16 : 0.05)])
+            ctx.fill(rp, with: .linearGradient(g, startPoint: CGPoint(x: rp.boundingRect.midX, y: topY), endPoint: CGPoint(x: rp.boundingRect.midX, y: axisY)))
+            if count > 0 {
+                ctx.stroke(rp, with: .color(cat.opacity(0.6)), lineWidth: 0.7)
+            }
+
+            // 刻度
+            var tp = Path()
+            tp.move(to: CGPoint(x: x1, y: axisY - 4))
+            tp.addLine(to: CGPoint(x: x1, y: axisY + 4))
+            ctx.stroke(tp, with: .color(Color.white.opacity(0.24)), lineWidth: 1)
+
+            // 年标签
+            if (year - y0) % labelStep == 0 || year == y1 {
+                let cx = xs + w / 2
+                if cx > plot.left + 12 && cx < plot.right - 12 {
+                    drawText(&ctx, "\(year)", at: CGPoint(x: cx, y: axisY + 16), anchor: .center,
+                             size: 9.5, weight: .semibold, color: Color.white.opacity(0.74))
+                    if pxPerYear * CGFloat(labelStep) >= 34 {
+                        drawText(&ctx, "\(max(0, year - y0))岁", at: CGPoint(x: cx, y: axisY + 29), anchor: .center,
+                                 size: 8, weight: .medium, color: Color.white.opacity(0.38))
                     }
-                    var labelH: CGFloat = 24
-                    if hBand >= 36, let ms = stat?.milestone {
-                        let mt = truncate("★ \(ms.title)", maxWidth: plot.trailX - plot.axisX - 44, size: 10)
-                        drawText(&ctx, mt, at: CGPoint(x: plot.axisX + 12, y: yTop + 30), anchor: .leading,
-                                 size: 10, weight: .medium, color: cat.opacity(0.95))
-                        labelH = 38
-                    }
-                    space.reserve(CGRect(x: plot.axisX + 6, y: yTop + 2, width: 152, height: min(hBand, labelH)))
                 }
+            }
+
+            // 里程碑星标（贴在柱顶）
+            if let ms = stat?.milestone, count > 0, w >= 7 {
+                drawText(&ctx, "★", at: CGPoint(x: xs + w / 2, y: topY - 8), anchor: .center, size: 8.5, weight: .bold, color: Color(hex: 0xFFD66B))
             }
         }
 
-        // 2. 月度活跃度「山脉图」
-        let pts = data.monthlySeries.filter { $0.t >= lo - 40 * 86400 && $0.t <= hi + 40 * 86400 }
-        if pts.count >= 2 {
-            let maxW: CGFloat = 88
-            let baseX: CGFloat = plot.trailX - maxW - 4
-            let maxCount = Double(max(1, data.maxMonthCount))
-            var area = Path()
-            var line = Path()
-            var first = true
-            var lastY: CGFloat = 0
-            for m in pts {
-                let y = plot.y(for: m.t, vp: vp)
-                let ratio = Double(m.count) / maxCount
-                let w = maxW * CGFloat(pow(max(0, ratio), 0.55))
-                let pt = CGPoint(x: baseX + w, y: y)
-                if first {
-                    area.move(to: CGPoint(x: baseX, y: y))
-                    area.addLine(to: pt)
-                    line.move(to: pt)
-                    first = false
-                } else {
-                    area.addLine(to: pt)
-                    line.addLine(to: pt)
-                }
-                lastY = y
-            }
-            area.addLine(to: CGPoint(x: baseX, y: lastY))
-            area.closeSubpath()
-            let fillG = Gradient(colors: [Palette.cyan.opacity(0.26), Palette.violet.opacity(0.05)])
-            ctx.fill(area, with: .linearGradient(fillG, startPoint: CGPoint(x: baseX, y: 0), endPoint: CGPoint(x: baseX + maxW, y: 0)))
-            let lineG = Gradient(colors: [Palette.cyan.opacity(0.85), Palette.violet.opacity(0.85)])
-            ctx.stroke(line, with: .linearGradient(lineG, startPoint: CGPoint(x: baseX, y: plot.top), endPoint: CGPoint(x: baseX, y: plot.bottom)),
-                       style: StrokeStyle(lineWidth: 1.3, lineJoin: .round))
-        }
-
-        // 3. 里程碑
-        let msAll = data.eventsBetween(lo, hi).filter { $0.importance >= 3 }
+        // 里程碑药丸（在顶部车道排布，避免重叠）
+        let space = LabelSpace()
+        let msAll = data.eventsBetween(lo, hi).filter { $0.importance >= 3 }.sorted { $0.start < $1.start }
         for e in msAll {
-            let y = plot.y(for: e.start, vp: vp)
-            if y < plot.top - 16 || y > plot.bottom + 16 { continue }
-            let ax = plot.axisX
-            ctx.fill(Path(ellipseIn: CGRect(x: ax - 10, y: y - 10, width: 20, height: 20)), with: .color(e.category.color.opacity(0.20)))
-            ctx.fill(Path(ellipseIn: CGRect(x: ax - 5.5, y: y - 5.5, width: 11, height: 11)), with: .color(e.category.color))
-            ctx.fill(Path(ellipseIn: CGRect(x: ax - 2.2, y: y - 2.2, width: 4.4, height: 4.4)), with: .color(Color.white))
-
-            let label = "\(yearText(e.start)) · \(e.title)"
-            let fs: CGFloat = 11.5
-            let w = min(textWidth(label, size: fs) + 22, plot.trailX - ax - 30)
-            let r = CGRect(x: ax + 22, y: y - 12, width: max(40, w), height: 24)
-            if space.claim(r) {
-                var lp = Path()
-                lp.move(to: CGPoint(x: ax + 6, y: y))
-                lp.addLine(to: CGPoint(x: r.minX, y: y))
-                ctx.stroke(lp, with: .color(e.category.color.opacity(0.7)), lineWidth: 1)
-                let rp = Path(roundedRect: r, cornerRadius: 12)
-                ctx.fill(rp, with: .color(Color(hex: 0x151A36).opacity(0.94)))
-                ctx.stroke(rp, with: .color(e.category.color.opacity(0.6)), lineWidth: 0.8)
-                let txt = truncate(label, maxWidth: r.width - 22, size: fs)
-                drawText(&ctx, txt, at: CGPoint(x: r.minX + 11, y: r.midY), anchor: .leading,
-                         size: fs, weight: .semibold, color: Color.white.opacity(0.95))
-                hits.add(r, .event(e.id))
+            let px0 = plot.x(for: e.start, vp: vp)
+            if px0 < plot.left - 20 || px0 > plot.right + 20 { continue }
+            let px = min(max(px0, plot.left), plot.right)
+            let label = "★ \(e.title)"
+            let fs: CGFloat = 10.5
+            let w = min(textWidth(label, size: fs) + 18, 156)
+            let x = clampX(px - w / 2, w, plot)
+            var placed = false
+            for lane in 0..<3 {
+                let r = CGRect(x: x, y: laneAreaTop + CGFloat(lane) * lanePitch, width: max(40, w), height: 22)
+                if space.claim(r) {
+                    var lp = Path()
+                    lp.move(to: CGPoint(x: px, y: r.maxY))
+                    lp.addLine(to: CGPoint(x: px, y: axisY - 2))
+                    ctx.stroke(lp, with: .color(e.category.color.opacity(0.42)), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    let rp = Path(roundedRect: r, cornerRadius: 11)
+                    ctx.fill(rp, with: .color(Color(hex: 0x151A36).opacity(0.95)))
+                    ctx.stroke(rp, with: .color(e.category.color.opacity(0.62)), lineWidth: 0.8)
+                    let txt = truncate(label, maxWidth: r.width - 18, size: fs)
+                    drawText(&ctx, txt, at: CGPoint(x: r.midX, y: r.midY), anchor: .center,
+                             size: fs, weight: .semibold, color: Color.white.opacity(0.95))
+                    hits.add(r, .event(e.id))
+                    placed = true
+                    break
+                }
             }
+            _ = placed
         }
+        _ = lanePitch
     }
 
-    // MARK: - L1 · Year
+    // MARK: - L1 · Year (横向：12 个月气泡)
 
     static func bubbleRadius(_ count: Int) -> CGFloat {
-        9 + min(8, CGFloat(Double(count).squareRoot()) * 1.25)
+        7 + min(6, CGFloat(Double(count).squareRoot()) * 1.0)
     }
 
     static func drawMonthBubble(_ ctx: inout GraphicsContext, center: CGPoint, count: Int, key: Int, data: TimelineData) {
         let r = bubbleRadius(count)
         let rect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
-        ctx.fill(Path(ellipseIn: rect.insetBy(dx: -4, dy: -4)), with: .color(Color.white.opacity(0.05)))
+        ctx.fill(Path(ellipseIn: rect.insetBy(dx: -3.5, dy: -3.5)), with: .color(Color.white.opacity(0.05)))
         ctx.fill(Path(ellipseIn: rect), with: .color(Color(hex: 0x131834)))
 
         let shares = data.monthCategoryCounts[key] ?? [:]
@@ -387,134 +377,176 @@ enum TimelineRenderer {
             let end = angle + sweep
             var p = Path()
             p.addArc(center: center, radius: ringR, startAngle: .radians(Double(angle)), endAngle: .radians(Double(end)), clockwise: false)
-            ctx.stroke(p, with: .color(cat.color.opacity(0.95)), style: StrokeStyle(lineWidth: 4.5, lineCap: .butt))
+            ctx.stroke(p, with: .color(cat.color.opacity(0.95)), style: StrokeStyle(lineWidth: 3.8, lineCap: .butt))
             angle = end
         }
 
-        drawText(&ctx, "\(count)", at: center, anchor: .center, size: min(12, r * 0.72), weight: .bold, color: Color.white)
+        drawText(&ctx, "\(count)", at: center, anchor: .center, size: min(10.5, r * 0.7), weight: .bold, color: Color.white)
     }
 
     static func drawYear(_ ctx: inout GraphicsContext, _ plot: PlotArea, _ vp: Viewport, _ data: TimelineData, _ hits: HitRegistry) {
         let lo = vp.centerT - vp.span * 0.55
         let hi = vp.centerT + vp.span * 0.55
-        let space = LabelSpace()
         let cal = TimelineCal.cal
+        let axisY = plot.midY + 46
+
+        var axis = Path()
+        axis.move(to: CGPoint(x: plot.left, y: axisY))
+        axis.addLine(to: CGPoint(x: plot.right, y: axisY))
+        ctx.stroke(axis, with: .color(Color.white.opacity(0.20)), lineWidth: 1)
 
         var cursor = monthStart(lo)
         var guardN = 0
-        while cursor <= hi && guardN < 60 {
+        while cursor <= hi && guardN < 40 {
             guardN += 1
             let d = Date(timeIntervalSince1970: cursor)
-            let y = plot.y(for: cursor, vp: vp)
             let year = cal.component(.year, from: d)
             let month = cal.component(.month, from: d)
+            let nextT = cal.date(byAdding: .month, value: 1, to: d)?.timeIntervalSince1970 ?? (cursor + 30 * 86400)
+            let x1 = plot.x(for: cursor, vp: vp)
+            let x2 = plot.x(for: nextT, vp: vp)
+            let cx = (x1 + x2) / 2
 
-            var tp = Path()
-            tp.move(to: CGPoint(x: plot.axisX - 10, y: y))
-            tp.addLine(to: CGPoint(x: plot.axisX - 4, y: y))
-            ctx.stroke(tp, with: .color(Color.white.opacity(0.38)), lineWidth: 1)
-            drawText(&ctx, "\(month) 月", at: CGPoint(x: plot.axisX - 15, y: y), anchor: .trailing,
-                     size: 11.5, weight: .semibold, color: Color.white.opacity(0.82))
+            if x1 >= plot.left - 4 && x1 <= plot.right + 4 {
+                var tp = Path()
+                tp.move(to: CGPoint(x: x1, y: axisY - 5))
+                tp.addLine(to: CGPoint(x: x1, y: axisY + 5))
+                ctx.stroke(tp, with: .color(Color.white.opacity(0.32)), lineWidth: 1)
+                if x1 > plot.left + 2 {
+                    var gp = Path()
+                    gp.move(to: CGPoint(x: x1, y: axisY - 44))
+                    gp.addLine(to: CGPoint(x: x1, y: axisY - 5))
+                    ctx.stroke(gp, with: .color(Color.white.opacity(0.06)), lineWidth: 1)
+                }
+            }
+            if cx > plot.left + 8 && cx < plot.right - 8 {
+                drawText(&ctx, "\(month)月", at: CGPoint(x: cx, y: axisY + 18), anchor: .center,
+                         size: 10.5, weight: .semibold, color: Color.white.opacity(0.78))
+                if month == 1 {
+                    drawText(&ctx, "\(year)", at: CGPoint(x: cx, y: axisY + 32), anchor: .center,
+                             size: 8.5, weight: .bold, color: Palette.cyan.opacity(0.85))
+                }
+            }
 
             let key = year * 12 + (month - 1)
             let count = data.monthCount[key] ?? 0
             if count > 0 {
                 let mid = cursor + 15 * 86400
-                let my = plot.y(for: mid, vp: vp)
-                if my > plot.top - 26 && my < plot.bottom + 26 {
-                    drawMonthBubble(&ctx, center: CGPoint(x: plot.axisX, y: my), count: count, key: key, data: data)
-                    let rr = bubbleRadius(count) + 4
-                    hits.add(CGRect(x: plot.axisX - rr, y: my - rr, width: rr * 2, height: rr * 2), .cluster(time: mid, span: 34 * 86400))
+                let bx = plot.x(for: mid, vp: vp)
+                if bx > plot.left + 6 && bx < plot.right - 6 {
+                    drawMonthBubble(&ctx, center: CGPoint(x: bx, y: axisY), count: count, key: key, data: data)
+                    let rr = bubbleRadius(count) + 3
+                    hits.add(CGRect(x: bx - rr, y: axisY - rr, width: rr * 2, height: rr * 2), .cluster(time: mid, span: 34 * 86400))
                 }
             }
-
-            if let next = cal.date(byAdding: .month, value: 1, to: d) {
-                cursor = next.timeIntervalSince1970
-            } else {
-                break
-            }
+            cursor = nextT
         }
 
-        let top = data.eventsBetween(lo, hi).filter { $0.importance >= 3 }
+        // 里程碑卡片（气泡上方车道）
+        let space = LabelSpace()
+        let top = data.eventsBetween(lo, hi).filter { $0.importance >= 3 }.sorted { $0.start < $1.start }
+        let laneTop = plot.top + 12
+        let lanePitch: CGFloat = 26
         for e in top {
-            let y = plot.y(for: e.start, vp: vp)
-            if y < plot.top - 20 || y > plot.bottom + 20 { continue }
-            let h: CGFloat = 40
-            let w: CGFloat = min(190, plot.trailX - plot.axisX - 26)
-            let r = CGRect(x: plot.axisX + 24, y: y - h / 2, width: w, height: h)
-            if !space.claim(r) { continue }
-            var lp = Path()
-            lp.move(to: CGPoint(x: plot.axisX + 16, y: y))
-            lp.addLine(to: CGPoint(x: r.minX, y: y))
-            ctx.stroke(lp, with: .color(e.category.color.opacity(0.7)), lineWidth: 1)
-            let rp = Path(roundedRect: r, cornerRadius: 11)
-            ctx.fill(rp, with: .color(Color(hex: 0x161B36).opacity(0.94)))
-            ctx.stroke(rp, with: .color(e.category.color.opacity(0.5)), lineWidth: 0.8)
-            ctx.fill(Path(roundedRect: CGRect(x: r.minX + 5, y: r.minY + 7, width: 3, height: h - 14), cornerRadius: 1.5), with: .color(e.category.color))
-            drawText(&ctx, truncate(e.title, maxWidth: w - 26, size: 12), at: CGPoint(x: r.minX + 15, y: r.minY + 13), anchor: .leading,
-                     size: 12, weight: .semibold, color: Color.white)
-            let sub = "\(monthDayText(e.start)) · \(e.category.name)"
-            drawText(&ctx, sub, at: CGPoint(x: r.minX + 15, y: r.minY + 28), anchor: .leading, size: 9.5, weight: .medium, color: Color.white.opacity(0.55))
-            hits.add(r, .event(e.id))
+            let px0 = plot.x(for: e.start, vp: vp)
+            if px0 < plot.left - 20 || px0 > plot.right + 20 { continue }
+            let px = min(max(px0, plot.left), plot.right)
+            let w: CGFloat = 150
+            let x = clampX(px - w / 2, w, plot)
+            var placed = false
+            for lane in 0..<4 {
+                let r = CGRect(x: x, y: laneTop + CGFloat(lane) * lanePitch, width: w, height: 22)
+                if space.claim(r) {
+                    var lp = Path()
+                    lp.move(to: CGPoint(x: px, y: r.maxY))
+                    lp.addLine(to: CGPoint(x: px, y: axisY - 14))
+                    ctx.stroke(lp, with: .color(e.category.color.opacity(0.45)), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    let rp = Path(roundedRect: r, cornerRadius: 11)
+                    ctx.fill(rp, with: .color(Color(hex: 0x161B36).opacity(0.95)))
+                    ctx.stroke(rp, with: .color(e.category.color.opacity(0.58)), lineWidth: 0.8)
+                    ctx.fill(Path(roundedRect: CGRect(x: r.minX + 5, y: r.minY + 6, width: 3, height: r.height - 12), cornerRadius: 1.5), with: .color(e.category.color))
+                    let fs: CGFloat = 10.5
+                    let txt = truncate("\(monthDayText(e.start)) \(e.title)", maxWidth: w - 24, size: fs)
+                    drawText(&ctx, txt, at: CGPoint(x: r.minX + 14, y: r.midY), anchor: .leading,
+                             size: fs, weight: .semibold, color: Color.white.opacity(0.95))
+                    hits.add(r, .event(e.id))
+                    placed = true
+                    break
+                }
+            }
+            _ = placed
         }
     }
 
-    // MARK: - Span bars (trips etc.)
+    // MARK: - Span bars
 
-    static func drawSpanBars(_ ctx: inout GraphicsContext, _ plot: PlotArea, _ vp: Viewport, _ data: TimelineData) {
+    static func drawSpanBars(_ ctx: inout GraphicsContext, _ plot: PlotArea, _ vp: Viewport, _ data: TimelineData, y: CGFloat, h: CGFloat) {
         let lo = vp.centerT - vp.span * 0.58
         let hi = vp.centerT + vp.span * 0.58
         let evs = data.eventsBetween(lo, hi)
         for e in evs where e.isSpan {
             guard let en = e.end else { continue }
             if en - e.start < 30 * 60 { continue }
-            let ys = plot.y(for: en, vp: vp)
-            let ye = plot.y(for: e.start, vp: vp)
-            let top = max(plot.top, ys)
-            let bot = min(plot.bottom, ye)
-            if bot - top < 2 { continue }
-            let r = CGRect(x: plot.axisX - 2, y: top, width: 4, height: bot - top)
-            ctx.fill(Path(roundedRect: r, cornerRadius: 2), with: .color(e.category.color.opacity(0.9)))
+            let x1 = plot.x(for: e.start, vp: vp)
+            let x2 = plot.x(for: en, vp: vp)
+            let xs = max(plot.left, x1)
+            let xe = min(plot.right, x2)
+            if xe <= xs { continue }
+            let r = CGRect(x: xs, y: y, width: max(4, xe - xs), height: h)
+            ctx.fill(Path(roundedRect: r, cornerRadius: h / 2), with: .color(e.category.color.opacity(0.85)))
         }
     }
 
-    // MARK: - L2 · Month
+    // MARK: - L2 · Month (横向：30 天)
 
     static func drawMonth(_ ctx: inout GraphicsContext, _ plot: PlotArea, _ vp: Viewport, _ data: TimelineData, _ hits: HitRegistry) {
         let lo = vp.centerT - vp.span * 0.6
         let hi = vp.centerT + vp.span * 0.6
         let space = LabelSpace()
         let todayStart = startOfDay(data.nowT)
+        let axisY = plot.midY + 54
+        let pxPerDay = plot.plotW / CGFloat(max(1, vp.span / 86400))
+        let labelStep = max(1, Int(ceil(28.0 / max(1, pxPerDay))))
+
+        var axis = Path()
+        axis.move(to: CGPoint(x: plot.left, y: axisY))
+        axis.addLine(to: CGPoint(x: plot.right, y: axisY))
+        ctx.stroke(axis, with: .color(Color.white.opacity(0.20)), lineWidth: 1)
 
         // 日刻度 + 周分隔线
         var dayT = startOfDay(lo)
         var guardN = 0
-        while dayT <= hi && guardN < 90 {
+        while dayT <= hi && guardN < 70 {
             guardN += 1
-            let y = plot.y(for: dayT, vp: vp)
-            if y >= plot.top - 16 && y <= plot.bottom + 16 {
+            let x = plot.x(for: dayT, vp: vp)
+            let nextX = plot.x(for: dayT + 86400, vp: vp)
+            let cx = (x + nextX) / 2
+            if x >= plot.left - 2 && x <= plot.right + 2 {
                 let wd = DateText.weekdayIndex(dayT + 12 * 3600)
                 let isToday = abs(dayT - todayStart) < 1
                 let isMonday = wd == 1
                 var tp = Path()
-                tp.move(to: CGPoint(x: plot.axisX - 10, y: y))
-                tp.addLine(to: CGPoint(x: plot.axisX - 4, y: y))
-                ctx.stroke(tp, with: .color(Color.white.opacity(isToday ? 0.85 : 0.32)), lineWidth: 1)
-                drawText(&ctx, monthDayShort(dayT), at: CGPoint(x: plot.axisX - 15, y: y - 5), anchor: .trailing,
-                         size: 10, weight: isToday ? .bold : .medium, color: isToday ? Palette.cyan : Color.white.opacity(0.68))
-                drawText(&ctx, DateText.shortWeekdays[wd], at: CGPoint(x: plot.axisX - 15, y: y + 7), anchor: .trailing,
-                         size: 8, weight: .medium, color: isToday ? Palette.cyan.opacity(0.8) : Color.white.opacity(0.35))
+                tp.move(to: CGPoint(x: x, y: axisY - 4))
+                tp.addLine(to: CGPoint(x: x, y: axisY + 4))
+                ctx.stroke(tp, with: .color(Color.white.opacity(isToday ? 0.85 : 0.26)), lineWidth: 1)
                 if isMonday {
                     var gp = Path()
-                    gp.move(to: CGPoint(x: plot.axisX + 4, y: y))
-                    gp.addLine(to: CGPoint(x: plot.trailX, y: y))
+                    gp.move(to: CGPoint(x: x, y: plot.top + 80))
+                    gp.addLine(to: CGPoint(x: x, y: axisY - 4))
                     ctx.stroke(gp, with: .color(Color.white.opacity(0.10)), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                }
+                if guardN % labelStep == 1 || isToday {
+                    let dayNum = TimelineCal.cal.component(.day, from: Date(timeIntervalSince1970: dayT))
+                    if cx > plot.left + 8 && cx < plot.right - 8 {
+                        drawText(&ctx, "\(dayNum)", at: CGPoint(x: cx, y: axisY + 17), anchor: .center,
+                                 size: 9.5, weight: isToday ? .bold : .medium, color: isToday ? Palette.cyan : Color.white.opacity(0.66))
+                    }
                 }
             }
             dayT += 86400
         }
 
-        drawSpanBars(&ctx, plot, vp, data)
+        drawSpanBars(&ctx, plot, vp, data, y: axisY - 8, h: 4)
 
         let evs = data.eventsBetween(lo, hi)
         var groups: [Double: [TimelineEvent]] = [:]
@@ -525,59 +557,77 @@ enum TimelineRenderer {
         for key in groups.keys.sorted() {
             let list = groups[key] ?? []
             let dayMid = key + 12 * 3600
-            let dy = plot.y(for: dayMid, vp: vp)
-            if dy < plot.top - 30 || dy > plot.bottom + 30 { continue }
+            let bx = plot.x(for: dayMid, vp: vp)
+            if bx < plot.left - 20 || bx > plot.right + 20 { continue }
 
             if list.count >= 5 {
                 let cat = TimelineData.dominant(list)
-                let r: CGFloat = 9 + min(7, CGFloat(Double(list.count).squareRoot()) * 1.1)
-                let rect = CGRect(x: plot.axisX - r, y: dy - r, width: r * 2, height: r * 2)
-                ctx.fill(Path(ellipseIn: rect.insetBy(dx: -4, dy: -4)), with: .color(cat.color.opacity(0.16)))
+                let r: CGFloat = 8 + min(6, CGFloat(Double(list.count).squareRoot()) * 1.0)
+                let rect = CGRect(x: bx - r, y: axisY - r, width: r * 2, height: r * 2)
+                ctx.fill(Path(ellipseIn: rect.insetBy(dx: -3.5, dy: -3.5)), with: .color(cat.color.opacity(0.16)))
                 let g = Gradient(colors: [cat.color, cat.color.opacity(0.55)])
                 ctx.fill(Path(ellipseIn: rect), with: .linearGradient(g, startPoint: CGPoint(x: rect.minX, y: rect.minY), endPoint: CGPoint(x: rect.maxX, y: rect.maxY)))
                 ctx.stroke(Path(ellipseIn: rect), with: .color(Color.white.opacity(0.4)), lineWidth: 1)
-                drawText(&ctx, "\(list.count)", at: CGPoint(x: rect.midX, y: rect.midY), anchor: .center, size: 11, weight: .bold, color: Color.white)
+                drawText(&ctx, "\(list.count)", at: CGPoint(x: rect.midX, y: rect.midY), anchor: .center, size: 10, weight: .bold, color: Color.white)
                 hits.add(rect, .cluster(time: dayMid, span: 24 * 3600))
             } else {
                 for e in list {
-                    let y = plot.y(for: e.start, vp: vp)
-                    if y < plot.top - 6 || y > plot.bottom + 6 { continue }
-                    let dot = CGRect(x: plot.axisX + 7, y: y - 3.5, width: 7, height: 7)
+                    let x = plot.x(for: e.start, vp: vp)
+                    if x < plot.left - 4 || x > plot.right + 4 { continue }
+                    let dot = CGRect(x: x - 3.5, y: axisY - 3.5, width: 7, height: 7)
                     ctx.fill(Path(ellipseIn: dot), with: .color(e.category.color))
                     ctx.stroke(Path(ellipseIn: dot), with: .color(Color.white.opacity(0.35)), lineWidth: 0.6)
                 }
             }
 
             for e in list where e.importance >= 2 {
-                let y = plot.y(for: e.start, vp: vp)
-                if y < plot.top - 14 || y > plot.bottom + 14 { continue }
-                let fs: CGFloat = 11.5
-                let star: CGFloat = e.importance >= 3 ? 10 : 0
-                let label = truncate(e.title, maxWidth: plot.trailX - plot.axisX - 56, size: fs)
-                let w = min(textWidth(label, size: fs) + 20 + star, plot.trailX - plot.axisX - 24)
-                let r = CGRect(x: plot.axisX + 20, y: y - 11, width: max(40, w), height: 22)
-                if space.claim(r) {
-                    let rp = Path(roundedRect: r, cornerRadius: 11)
-                    ctx.fill(rp, with: .color(Color(hex: 0x151A36).opacity(0.94)))
-                    ctx.stroke(rp, with: .color(e.category.color.opacity(e.importance >= 3 ? 0.65 : 0.4)), lineWidth: 0.8)
-                    if e.importance >= 3 {
-                        drawText(&ctx, "★", at: CGPoint(x: r.minX + 11, y: r.midY), anchor: .center, size: 9, weight: .bold, color: e.category.color)
-                        drawText(&ctx, label, at: CGPoint(x: r.minX + 20, y: r.midY), anchor: .leading, size: fs, weight: .semibold, color: Color.white.opacity(0.95))
-                    } else {
-                        drawText(&ctx, label, at: CGPoint(x: r.minX + 10, y: r.midY), anchor: .leading, size: fs, weight: .medium, color: Color.white.opacity(0.9))
+                let px0 = plot.x(for: e.start, vp: vp)
+                if px0 < plot.left - 10 || px0 > plot.right + 10 { continue }
+                let px = min(max(px0, plot.left), plot.right)
+                let fs: CGFloat = 11
+                let star: CGFloat = e.importance >= 3 ? 11 : 0
+                let label = truncate(e.title, maxWidth: 150, size: fs)
+                let w = min(textWidth(label, size: fs) + 18 + star, 164)
+                let x = clampX(px - w / 2, w, plot)
+                var placed = false
+                for lane in 0..<5 {
+                    let r = CGRect(x: x, y: plot.top + 12 + CGFloat(lane) * 25, width: max(40, w), height: 22)
+                    if space.claim(r) {
+                        var lp = Path()
+                        lp.move(to: CGPoint(x: px, y: r.maxY))
+                        lp.addLine(to: CGPoint(x: px, y: axisY - 12))
+                        ctx.stroke(lp, with: .color(e.category.color.opacity(0.42)), lineWidth: 0.8)
+                        let rp = Path(roundedRect: r, cornerRadius: 11)
+                        ctx.fill(rp, with: .color(Color(hex: 0x151A36).opacity(0.95)))
+                        ctx.stroke(rp, with: .color(e.category.color.opacity(e.importance >= 3 ? 0.66 : 0.42)), lineWidth: 0.8)
+                        if e.importance >= 3 {
+                            drawText(&ctx, "★", at: CGPoint(x: r.minX + 11, y: r.midY), anchor: .center, size: 8.5, weight: .bold, color: e.category.color)
+                            drawText(&ctx, label, at: CGPoint(x: r.minX + 19, y: r.midY), anchor: .leading, size: fs, weight: .semibold, color: Color.white.opacity(0.95))
+                        } else {
+                            drawText(&ctx, label, at: CGPoint(x: r.minX + 9, y: r.midY), anchor: .leading, size: fs, weight: .medium, color: Color.white.opacity(0.92))
+                        }
+                        hits.add(r, .event(e.id))
+                        placed = true
+                        break
                     }
-                    hits.add(r, .event(e.id))
                 }
+                _ = placed
             }
         }
     }
 
-    // MARK: - L3 · Week
+    // MARK: - L3 · Week (横向：7 日列)
 
     static func drawWeek(_ ctx: inout GraphicsContext, _ plot: PlotArea, _ vp: Viewport, _ data: TimelineData, _ hits: HitRegistry) {
         let lo = vp.centerT - vp.span * 0.6
         let hi = vp.centerT + vp.span * 0.6
         let todayStart = startOfDay(data.nowT)
+        let top = plot.top + 4
+        let bottom = plot.bottom
+        let headerH: CGFloat = 64
+        let chipH: CGFloat = 32
+        let chipGap: CGFloat = 4
+
         var dayT = startOfDay(lo)
         var guardN = 0
         while dayT <= hi && guardN < 16 {
@@ -585,186 +635,211 @@ enum TimelineRenderer {
             let cur = dayT
             dayT += 86400
 
-            let yTop = plot.y(for: cur + 86400, vp: vp)
-            let yBot = plot.y(for: cur, vp: vp)
-            let topC = max(plot.top, yTop)
-            let botC = min(plot.bottom, yBot)
-            let blockH = botC - topC
-            if blockH < 34 { continue }
+            let x1 = plot.x(for: cur, vp: vp)
+            let x2 = plot.x(for: cur + 86400, vp: vp)
+            let xs = max(plot.left, x1 + 1.5)
+            let xe = min(plot.right, x2 - 1.5)
+            let w = xe - xs
+            if w < 22 { continue }
 
             let isToday = abs(cur - todayStart) < 1
+            let colRect = CGRect(x: xs, y: top, width: w, height: bottom - top)
             if isToday {
-                let bg = CGRect(x: plot.axisX + 4, y: topC + 1, width: plot.trailX - plot.axisX, height: blockH - 2)
-                let bp = Path(roundedRect: bg, cornerRadius: 12)
-                ctx.fill(bp, with: .color(Palette.cyan.opacity(0.07)))
-                ctx.stroke(bp, with: .color(Palette.cyan.opacity(0.22)), lineWidth: 0.8)
+                let bp = Path(roundedRect: colRect, cornerRadius: 14)
+                ctx.fill(bp, with: .color(Palette.cyan.opacity(0.08)))
+                ctx.stroke(bp, with: .color(Palette.cyan.opacity(0.26)), lineWidth: 0.9)
+            } else {
+                var lp = Path()
+                lp.move(to: CGPoint(x: xs, y: top + 4))
+                lp.addLine(to: CGPoint(x: xs, y: bottom - 4))
+                ctx.stroke(lp, with: .color(Color.white.opacity(0.07)), lineWidth: 1)
             }
 
-            var lineP = Path()
-            lineP.move(to: CGPoint(x: plot.axisX, y: topC + 1))
-            lineP.addLine(to: CGPoint(x: plot.trailX, y: topC + 1))
-            ctx.stroke(lineP, with: .color(Color.white.opacity(0.14)), lineWidth: 1)
-
-            let midY = plot.y(for: cur + 12 * 3600, vp: vp)
-            if midY > plot.top && midY < plot.bottom {
-                ctx.fill(Path(ellipseIn: CGRect(x: plot.axisX - 4, y: midY - 4, width: 8, height: 8)),
-                         with: .color(isToday ? Palette.cyan : Color.white.opacity(0.75)))
+            let wd = DateText.weekdayIndex(cur + 12 * 3600)
+            let dayNum = TimelineCal.cal.component(.day, from: Date(timeIntervalSince1970: cur))
+            let monthNum = TimelineCal.cal.component(.month, from: Date(timeIntervalSince1970: cur))
+            drawText(&ctx, isToday ? "今天" : DateText.shortWeekdays[wd], at: CGPoint(x: xs + 8, y: top + 15), anchor: .leading,
+                     size: 10, weight: .semibold, color: isToday ? Palette.cyan : Color.white.opacity(0.55))
+            drawText(&ctx, "\(dayNum)", at: CGPoint(x: xs + 8, y: top + 36), anchor: .leading,
+                     size: 20, weight: .bold, color: isToday ? Palette.cyan : Color.white.opacity(0.94))
+            if dayNum == 1 || guardN == 1 || w >= 40 {
+                drawText(&ctx, "\(monthNum)月", at: CGPoint(x: xe - 6, y: top + 15), anchor: .trailing,
+                         size: 8.5, weight: .medium, color: Color.white.opacity(0.36))
             }
 
-            let list = data.eventsBetween(cur, cur + 86400 - 1).filter { $0.start >= cur }.sorted { $0.start > $1.start }
-
-            let header = "\(monthDayText(cur)) · \(DateText.weekday(cur + 12 * 3600))"
-            drawText(&ctx, header, at: CGPoint(x: plot.axisX + 12, y: topC + 14), anchor: .leading,
-                     size: 11.5, weight: .bold, color: isToday ? Palette.cyan : Color.white.opacity(0.92))
-            if !list.isEmpty {
-                drawText(&ctx, "\(list.count) 件", at: CGPoint(x: plot.trailX - 8, y: topC + 14), anchor: .trailing,
-                         size: 9.5, weight: .medium, color: Color.white.opacity(0.42))
+            let list = data.eventsBetween(cur, cur + 86400 - 1).filter { $0.start >= cur }.sorted { $0.start < $1.start }
+            if list.isEmpty {
+                drawText(&ctx, "—", at: CGPoint(x: xs + w / 2, y: top + headerH + 10), anchor: .center,
+                         size: 11, weight: .medium, color: Color.white.opacity(0.18))
+                continue
             }
 
-            let rowStep: CGFloat = 23
-            let avail = blockH - 24
-            var maxRows = max(1, Int(avail / rowStep))
-            if maxRows > 5 { maxRows = 5 }
+            let startY = top + headerH
+            let avail = bottom - startY
+            var maxRows = max(1, Int((avail + chipGap) / (chipH + chipGap)))
             if maxRows > list.count { maxRows = list.count }
-            var rowY = topC + 24
+            var rowY = startY
             for i in 0..<maxRows {
                 let e = list[i]
-                let r = CGRect(x: plot.axisX + 12, y: rowY, width: plot.trailX - plot.axisX - 12, height: 21)
-                drawEventRow(&ctx, r, e)
+                let r = CGRect(x: xs + 3, y: rowY, width: w - 6, height: chipH)
+                drawWeekChip(&ctx, r, e)
                 hits.add(r, .event(e.id))
-                rowY += rowStep
+                rowY += chipH + chipGap
+            }
+            if list.count > maxRows {
+                drawText(&ctx, "+\(list.count - maxRows)", at: CGPoint(x: xs + w / 2, y: rowY + 6), anchor: .center,
+                         size: 9.5, weight: .semibold, color: Color.white.opacity(0.45))
             }
         }
     }
 
-    static func drawEventRow(_ ctx: inout GraphicsContext, _ r: CGRect, _ e: TimelineEvent) {
+    static func drawWeekChip(_ ctx: inout GraphicsContext, _ r: CGRect, _ e: TimelineEvent) {
         let rp = Path(roundedRect: r, cornerRadius: 8)
-        ctx.fill(rp, with: .color(e.category.color.opacity(0.15)))
-        ctx.stroke(rp, with: .color(e.category.color.opacity(0.36)), lineWidth: 0.7)
-
-        let ts: CGFloat = 16
-        let tr = CGRect(x: r.minX + 3, y: r.midY - ts / 2, width: ts, height: ts)
-        let g = Gradient(colors: [e.category.color, e.category.color.opacity(0.45)])
-        ctx.fill(Path(roundedRect: tr, cornerRadius: 5), with: .linearGradient(g, startPoint: CGPoint(x: tr.minX, y: tr.minY), endPoint: CGPoint(x: tr.maxX, y: tr.maxY)))
-        drawText(&ctx, e.category.emoji, at: CGPoint(x: tr.midX, y: tr.midY), anchor: .center, size: 8.5, weight: .regular, color: Color.white)
-
-        let timeStr = DateText.hm(e.start)
-        drawText(&ctx, timeStr, at: CGPoint(x: r.maxX - 6, y: r.midY), anchor: .trailing, size: 8.5, weight: .medium, color: Color.white.opacity(0.5))
-        let titleMax = r.width - ts - 6 - 12 - 36
-        let title = truncate(e.title, maxWidth: titleMax, size: 11.5)
-        drawText(&ctx, title, at: CGPoint(x: tr.maxX + 6, y: r.midY), anchor: .leading, size: 11.5, weight: .semibold, color: Color.white.opacity(0.94))
+        ctx.fill(rp, with: .color(e.category.color.opacity(0.17)))
+        ctx.stroke(rp, with: .color(e.category.color.opacity(0.40)), lineWidth: 0.7)
+        ctx.fill(Path(roundedRect: CGRect(x: r.minX, y: r.minY + 5, width: 2.5, height: r.height - 10), cornerRadius: 1.25),
+                 with: .color(e.category.color.opacity(0.9)))
+        let tx = r.minX + 7
+        let mw = r.width - 12
+        drawText(&ctx, DateText.hm(e.start), at: CGPoint(x: tx, y: r.minY + 10), anchor: .leading,
+                 size: 8, weight: .semibold, color: e.category.color.opacity(0.95))
+        let title = truncate("\(e.category.emoji) \(e.title)", maxWidth: mw, size: 9.5)
+        drawText(&ctx, title, at: CGPoint(x: tx, y: r.minY + 22), anchor: .leading,
+                 size: 9.5, weight: .semibold, color: Color.white.opacity(0.94))
     }
 
-    // MARK: - L4 / L5 · Day / Hour
+    // MARK: - L4 / L5 · Day / Hour (横向甘特式事件块)
 
     static func drawDay(_ ctx: inout GraphicsContext, _ plot: PlotArea, _ vp: Viewport, _ data: TimelineData, _ hits: HitRegistry, detailed: Bool) {
         let lo = vp.centerT - vp.span * 0.55
         let hi = vp.centerT + vp.span * 0.55
-        let step = tickStep(span: vp.span, height: plot.height)
+        let axisY = plot.top + 26
+        let axisBottom = axisY + 26
+        let step = tickStep(span: vp.span, length: plot.plotW)
+
+        var axis = Path()
+        axis.move(to: CGPoint(x: plot.left, y: axisY))
+        axis.addLine(to: CGPoint(x: plot.right, y: axisY))
+        ctx.stroke(axis, with: .color(Color.white.opacity(0.22)), lineWidth: 1)
+
         var tickT = ceil(lo / step) * step
         var guardN = 0
-        while tickT <= hi && guardN < 90 {
+        while tickT <= hi && guardN < 60 {
             guardN += 1
-            let y = plot.y(for: tickT, vp: vp)
-            if y >= plot.top - 10 && y <= plot.bottom + 10 {
+            let x = plot.x(for: tickT, vp: vp)
+            if x >= plot.left - 2 && x <= plot.right + 2 {
                 var tp = Path()
-                tp.move(to: CGPoint(x: plot.axisX - 10, y: y))
-                tp.addLine(to: CGPoint(x: plot.axisX - 3, y: y))
-                ctx.stroke(tp, with: .color(Color.white.opacity(0.3)), lineWidth: 1)
+                tp.move(to: CGPoint(x: x, y: axisY - 4))
+                tp.addLine(to: CGPoint(x: x, y: axisY + 4))
+                ctx.stroke(tp, with: .color(Color.white.opacity(0.32)), lineWidth: 1)
                 var gp = Path()
-                gp.move(to: CGPoint(x: plot.axisX + 4, y: y))
-                gp.addLine(to: CGPoint(x: plot.trailX, y: y))
+                gp.move(to: CGPoint(x: x, y: axisBottom))
+                gp.addLine(to: CGPoint(x: x, y: plot.bottom))
                 ctx.stroke(gp, with: .color(Color.white.opacity(0.055)), lineWidth: 1)
-                drawText(&ctx, DateText.hm(tickT), at: CGPoint(x: plot.axisX - 15, y: y), anchor: .trailing, size: 10, weight: .medium, color: Color.white.opacity(0.62))
+                if x > plot.left + 6 && x < plot.right - 6 {
+                    drawText(&ctx, DateText.hm(tickT), at: CGPoint(x: x, y: axisY + 17), anchor: .center,
+                             size: 10, weight: .medium, color: Color.white.opacity(0.62))
+                }
             }
             tickT += step
         }
-        drawSpanBars(&ctx, plot, vp, data)
 
-        let evs = data.eventsBetween(lo, hi).filter { $0.start >= lo - 86400 && $0.start <= hi + 600 }.sorted { $0.start > $1.start }
-        let cardX = plot.axisX + 18
-        let cardW = plot.trailX - cardX
-        var cursor = plot.top - 6
+        drawSpanBars(&ctx, plot, vp, data, y: axisY - 7, h: 4)
+
+        let evs = data.eventsBetween(lo, hi).filter { $0.start >= lo - 86400 && $0.start <= hi + 600 }.sorted { $0.start < $1.start }
+        let blockH: CGFloat = detailed ? 62 : 44
+        let gap: CGFloat = 8
+        let topY = axisY + 40
+        var laneEnds: [CGFloat] = []
+
         for e in evs {
-            let ys = plot.y(for: e.start, vp: vp)
-            if ys < plot.top - 14 { continue }
-            let rawEnd = e.isSpan ? (e.end ?? e.start) : (e.start + 30 * 60)
-            let ye = plot.y(for: rawEnd, vp: vp)
-            var top = ye
-            if top < cursor { top = cursor }
-            if top > plot.bottom - 18 { break }
-            var h = ys - top
-            if h < 26 { h = 26 }
-            if h > 170 { h = 170 }
-            let r = CGRect(x: cardX, y: top, width: cardW, height: h)
+            let xs0 = plot.x(for: e.start, vp: vp)
+            let rawEnd = e.isSpan ? (e.end ?? (e.start + 1800)) : (e.start + 1800)
+            let xe0 = plot.x(for: rawEnd, vp: vp)
+            var xs = xs0
+            let w = max(detailed ? 112 : 92, xe0 - xs0)
+            if xs + w < plot.left - 8 { continue }
+            if xs < plot.left { xs = plot.left }
+            var xe = xs + w
+            if xe > plot.right { xe = plot.right }
+            let ww = xe - xs
+            if ww < 34 { continue }
 
-            // 轴上时间标记
-            var cp = Path()
-            cp.move(to: CGPoint(x: plot.axisX + 2, y: ys))
-            cp.addLine(to: CGPoint(x: plot.axisX + 13, y: ys))
-            ctx.stroke(cp, with: .color(e.category.color.opacity(0.8)), lineWidth: 1.5)
-            ctx.fill(Path(ellipseIn: CGRect(x: plot.axisX - 3.5, y: ys - 3.5, width: 7, height: 7)), with: .color(e.category.color))
+            var lane = -1
+            for i in 0..<laneEnds.count {
+                if laneEnds[i] + gap <= xs {
+                    lane = i
+                    break
+                }
+            }
+            if lane < 0 {
+                laneEnds.append(xe)
+                lane = laneEnds.count - 1
+            } else {
+                laneEnds[lane] = xe
+            }
 
-            drawEventCard(&ctx, r, e, detailed: detailed)
+            let y = topY + CGFloat(lane) * (blockH + gap)
+            if y + blockH > plot.bottom + 2 { continue }
+
+            // 轴上时间标记与连接线
+            if xs0 >= plot.left - 2 && xs0 <= plot.right + 2 {
+                let ax = min(max(xs0, plot.left), plot.right)
+                var cp = Path()
+                cp.move(to: CGPoint(x: ax, y: axisY + 4))
+                cp.addLine(to: CGPoint(x: ax, y: y))
+                ctx.stroke(cp, with: .color(e.category.color.opacity(0.6)), lineWidth: 1.2)
+                ctx.fill(Path(ellipseIn: CGRect(x: ax - 3.5, y: axisY - 3.5, width: 7, height: 7)), with: .color(e.category.color))
+            }
+
+            let r = CGRect(x: xs, y: y, width: ww, height: blockH)
+            drawEventBlock(&ctx, r, e, detailed: detailed)
             hits.add(r, .event(e.id))
-            cursor = top + h + 5
         }
     }
 
-    static func drawEventCard(_ ctx: inout GraphicsContext, _ r: CGRect, _ e: TimelineEvent, detailed: Bool) {
+    static func drawEventBlock(_ ctx: inout GraphicsContext, _ r: CGRect, _ e: TimelineEvent, detailed: Bool) {
         let rp = Path(roundedRect: r, cornerRadius: 12)
-        ctx.fill(rp, with: .color(e.category.color.opacity(0.16)))
-        ctx.stroke(rp, with: .color(e.category.color.opacity(0.5)), lineWidth: 0.9)
-        ctx.fill(Path(roundedRect: CGRect(x: r.minX, y: r.minY + 4, width: 3.5, height: max(2, r.height - 8)), cornerRadius: 1.75), with: .color(e.category.color))
+        ctx.fill(rp, with: .color(e.category.color.opacity(0.17)))
+        ctx.stroke(rp, with: .color(e.category.color.opacity(0.52)), lineWidth: 0.9)
+        ctx.fill(Path(roundedRect: CGRect(x: r.minX + 2.5, y: r.minY + 5, width: 3.5, height: max(2, r.height - 10)), cornerRadius: 1.75),
+                 with: .color(e.category.color))
 
-        if r.height < 46 {
-            drawText(&ctx, e.category.emoji, at: CGPoint(x: r.minX + 18, y: r.midY), anchor: .center, size: 12, weight: .regular, color: Color.white)
-            let timeText = DateText.hm(e.start)
-            drawText(&ctx, timeText, at: CGPoint(x: r.maxX - 10, y: r.midY), anchor: .trailing, size: 10, weight: .medium, color: Color.white.opacity(0.55))
-            let tw = textWidth(timeText, size: 10)
-            let title = truncate(e.title, maxWidth: r.width - 32 - tw - 24, size: 12.5)
-            drawText(&ctx, title, at: CGPoint(x: r.minX + 32, y: r.midY), anchor: .leading, size: 12.5, weight: .semibold, color: Color.white)
-            return
-        }
+        let tx = r.minX + 14
+        let maxW = r.width - 24
 
-        let th = min(CGFloat(40), r.height - 12)
-        let tr = CGRect(x: r.minX + 9, y: r.minY + 11, width: th, height: th)
-        let g = Gradient(colors: [e.category.color, e.category.color.opacity(0.4)])
-        ctx.fill(Path(roundedRect: tr, cornerRadius: 9), with: .linearGradient(g, startPoint: CGPoint(x: tr.minX, y: tr.minY), endPoint: CGPoint(x: tr.maxX, y: tr.maxY)))
-        drawText(&ctx, e.category.emoji, at: CGPoint(x: tr.midX, y: tr.midY), anchor: .center, size: th * 0.46, weight: .regular, color: Color.white)
-
-        if e.photoCount > 0 {
-            let badge = "\(e.photoCount) 张"
-            let bw = textWidth(badge, size: 8.5) + 10
-            let br = CGRect(x: tr.maxX - bw + 6, y: tr.maxY - 12, width: bw, height: 14)
-            ctx.fill(Path(roundedRect: br, cornerRadius: 7), with: .color(Color.black.opacity(0.6)))
-            drawText(&ctx, badge, at: CGPoint(x: br.midX, y: br.midY), anchor: .center, size: 8.5, weight: .semibold, color: Color.white)
-        }
-
-        let tx = tr.maxX + 10
-        let maxW = r.maxX - 12 - tx
-        let title = truncate(e.title, maxWidth: maxW, size: 13.5)
-        drawText(&ctx, title, at: CGPoint(x: tx, y: r.minY + 17), anchor: .leading, size: 13.5, weight: .semibold, color: Color.white)
-
-        var timeStr = "\(DateText.hm(e.start)) · \(e.category.name)"
+        var timeStr = ""
         if let end = e.end, end > e.start {
             let dur = end - e.start
             if dur >= 86400 {
-                timeStr = "\(DateText.hm(e.start)) · 持续 \(max(1, Int((dur / 86400).rounded()))) 天 · \(e.category.name)"
+                timeStr = "\(DateText.hm(e.start)) · 持续 \(max(1, Int((dur / 86400).rounded()))) 天"
             } else {
-                timeStr = "\(DateText.hm(e.start)) – \(DateText.hm(end)) · \(e.category.name)"
+                timeStr = "\(DateText.hm(e.start)) – \(DateText.hm(end))"
             }
+        } else {
+            timeStr = DateText.hm(e.start)
         }
-        drawText(&ctx, truncate(timeStr, maxWidth: maxW, size: 10), at: CGPoint(x: tx, y: r.minY + 34), anchor: .leading, size: 10, weight: .medium, color: Color.white.opacity(0.6))
 
-        if r.height >= 66 && !e.place.isEmpty {
-            drawText(&ctx, truncate("◦ \(e.place)", maxWidth: maxW, size: 10.5), at: CGPoint(x: tx, y: r.minY + 51), anchor: .leading,
-                     size: 10.5, weight: .medium, color: Palette.cyan.opacity(0.9))
+        if !detailed {
+            let title = truncate("\(e.category.emoji) \(e.title)", maxWidth: maxW, size: 12)
+            drawText(&ctx, title, at: CGPoint(x: tx, y: r.minY + 14), anchor: .leading,
+                     size: 12, weight: .semibold, color: Color.white)
+            let sub = truncate("\(timeStr) · \(e.category.name)", maxWidth: maxW, size: 9.5)
+            drawText(&ctx, sub, at: CGPoint(x: tx, y: r.minY + 31), anchor: .leading,
+                     size: 9.5, weight: .medium, color: Color.white.opacity(0.58))
+            return
         }
-        if r.height >= 88 && !e.note.isEmpty {
-            let noteSize: CGFloat = detailed ? 10.5 : 10
-            drawText(&ctx, truncate(e.note, maxWidth: maxW, size: noteSize), at: CGPoint(x: tx, y: r.minY + 69), anchor: .leading,
-                     size: noteSize, weight: .regular, color: Color.white.opacity(0.62))
+
+        let emoji = e.category.emoji
+        drawText(&ctx, emoji, at: CGPoint(x: tx + 7, y: r.minY + 17), anchor: .center, size: 13, weight: .regular, color: Color.white)
+        let title = truncate(e.title, maxWidth: maxW - 20, size: 13)
+        drawText(&ctx, title, at: CGPoint(x: tx + 18, y: r.minY + 17), anchor: .leading,
+                 size: 13, weight: .semibold, color: Color.white)
+        drawText(&ctx, truncate("\(timeStr) · \(e.category.name)", maxWidth: maxW, size: 9.5), at: CGPoint(x: tx, y: r.minY + 35), anchor: .leading,
+                 size: 9.5, weight: .medium, color: Color.white.opacity(0.6))
+        if !e.place.isEmpty && r.width >= 108 {
+            drawText(&ctx, truncate("◦ \(e.place)", maxWidth: maxW, size: 9.5), at: CGPoint(x: tx, y: r.minY + 50), anchor: .leading,
+                     size: 9.5, weight: .medium, color: Palette.cyan.opacity(0.9))
         }
     }
 }
